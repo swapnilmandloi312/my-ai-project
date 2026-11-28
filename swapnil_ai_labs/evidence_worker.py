@@ -8,6 +8,7 @@ from uuid import UUID
 from swapnil_ai_labs.cloud_worker import sql
 from swapnil_ai_labs.crossref_evidence import bibliography
 from swapnil_ai_labs.evidence_tools import encode_deliverable, execute_read_only
+from swapnil_ai_labs.world_bank_evidence import market_indicator
 
 
 def operations_deliverable(job):
@@ -32,7 +33,19 @@ def crossref_deliverable(job):
     }
 
 
-def run_one(checkout=None, *, public_github=False, operations=False, crossref=False):
+def world_bank_deliverable(job):
+    evidence = job["evidence"]
+    required = {"country", "indicator", "start_year", "end_year"}
+    if job["category"] != "market_research" or not isinstance(evidence, dict) or set(evidence) != required:
+        raise ValueError("approved World Bank market indicator request required")
+    return {
+        "category": "market_research", "tool": "world_bank_indicator", "kind": "evidence_review",
+        "recorded_evidence": evidence, "requires_review": True,
+        "source_evidence": market_indicator(**evidence),
+    }
+
+
+def run_one(checkout=None, *, public_github=False, operations=False, crossref=False, world_bank=False):
     claim = (
         "SELECT coalesce(sal_ops.claim_github_evidence_job()::text,'null');"
         if public_github else "SELECT coalesce(sal_ops.claim_evidence_job()::text,'null');"
@@ -41,6 +54,8 @@ def run_one(checkout=None, *, public_github=False, operations=False, crossref=Fa
         claim = "SELECT coalesce(sal_ops.claim_operations_evidence_job()::text,'null');"
     if crossref:
         claim = "SELECT coalesce(sal_ops.claim_crossref_evidence_job()::text,'null');"
+    if world_bank:
+        claim = "SELECT coalesce(sal_ops.claim_world_bank_evidence_job()::text,'null');"
     job = json.loads(sql(claim))
     if job is None:
         return "idle"
@@ -49,6 +64,8 @@ def run_one(checkout=None, *, public_github=False, operations=False, crossref=Fa
             result = operations_deliverable(job)
         elif job["tool"] == "crossref_doi":
             result = crossref_deliverable(job)
+        elif job["tool"] == "world_bank_indicator":
+            result = world_bank_deliverable(job)
         else:
             result = execute_read_only(
                 job["category"], job["tool"], job["evidence"], checkout=checkout,
@@ -77,12 +94,13 @@ def main():
     source.add_argument("--public-github", action="store_true")
     source.add_argument("--operations", action="store_true")
     source.add_argument("--crossref", action="store_true")
+    source.add_argument("--world-bank", action="store_true")
     parser.add_argument("--batch", type=int, choices=range(1, 5), default=1)
     args = parser.parse_args()
     try:
         for _ in range(args.batch):
             outcome = run_one(args.checkout, public_github=args.public_github, operations=args.operations,
-                              crossref=args.crossref)
+                              crossref=args.crossref, world_bank=args.world_bank)
             if outcome != "stored":
                 break
     except (RuntimeError, TimeoutExpired, ValueError, KeyError, OSError):
