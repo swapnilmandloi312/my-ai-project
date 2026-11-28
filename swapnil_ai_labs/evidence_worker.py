@@ -8,6 +8,7 @@ from uuid import UUID
 from swapnil_ai_labs.cloud_worker import sql
 from swapnil_ai_labs.crossref_evidence import bibliography
 from swapnil_ai_labs.evidence_tools import encode_deliverable, execute_read_only
+from swapnil_ai_labs.npm_competitive_evidence import package_comparison
 from swapnil_ai_labs.world_bank_evidence import market_indicator
 
 
@@ -45,7 +46,19 @@ def world_bank_deliverable(job):
     }
 
 
-def run_one(checkout=None, *, public_github=False, operations=False, crossref=False, world_bank=False):
+def npm_deliverable(job):
+    evidence = job["evidence"]
+    required = {"first_package", "second_package", "start", "end"}
+    if job["category"] != "competitive_intelligence" or not isinstance(evidence, dict) or set(evidence) != required:
+        raise ValueError("approved npm comparison request required")
+    return {
+        "category": "competitive_intelligence", "tool": "npm_download_comparison",
+        "kind": "evidence_review", "recorded_evidence": evidence, "requires_review": True,
+        "source_evidence": package_comparison(**evidence),
+    }
+
+
+def run_one(checkout=None, *, public_github=False, operations=False, crossref=False, world_bank=False, npm=False):
     claim = (
         "SELECT coalesce(sal_ops.claim_github_evidence_job()::text,'null');"
         if public_github else "SELECT coalesce(sal_ops.claim_evidence_job()::text,'null');"
@@ -56,6 +69,8 @@ def run_one(checkout=None, *, public_github=False, operations=False, crossref=Fa
         claim = "SELECT coalesce(sal_ops.claim_crossref_evidence_job()::text,'null');"
     if world_bank:
         claim = "SELECT coalesce(sal_ops.claim_world_bank_evidence_job()::text,'null');"
+    if npm:
+        claim = "SELECT coalesce(sal_ops.claim_npm_evidence_job()::text,'null');"
     job = json.loads(sql(claim))
     if job is None:
         return "idle"
@@ -66,6 +81,8 @@ def run_one(checkout=None, *, public_github=False, operations=False, crossref=Fa
             result = crossref_deliverable(job)
         elif job["tool"] == "world_bank_indicator":
             result = world_bank_deliverable(job)
+        elif job["tool"] == "npm_download_comparison":
+            result = npm_deliverable(job)
         else:
             result = execute_read_only(
                 job["category"], job["tool"], job["evidence"], checkout=checkout,
@@ -95,12 +112,13 @@ def main():
     source.add_argument("--operations", action="store_true")
     source.add_argument("--crossref", action="store_true")
     source.add_argument("--world-bank", action="store_true")
+    source.add_argument("--npm", action="store_true")
     parser.add_argument("--batch", type=int, choices=range(1, 5), default=1)
     args = parser.parse_args()
     try:
         for _ in range(args.batch):
             outcome = run_one(args.checkout, public_github=args.public_github, operations=args.operations,
-                              crossref=args.crossref, world_bank=args.world_bank)
+                              crossref=args.crossref, world_bank=args.world_bank, npm=args.npm)
             if outcome != "stored":
                 break
     except (RuntimeError, TimeoutExpired, ValueError, KeyError, OSError):
