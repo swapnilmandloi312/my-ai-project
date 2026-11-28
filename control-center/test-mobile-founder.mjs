@@ -35,7 +35,7 @@ try{
       "/auth/v1/token":{access_token:accessToken},
       "/rest/v1/rpc/sal_workspace_snapshot":{workspace:"Test",role:"founder",tasks:[],reports:[]},
       "/rest/v1/rpc/sal_job_command":{role:"founder",limits:{stopped:true},profiles:[],jobs:[],events:[]},
-      "/rest/v1/rpc/sal_pending_evidence_approvals":pending.map(id=>({id,category:"research",delivery_tool:"crossref_doi",scope:"10.1093/mind/lix.236.433"})),
+      "/rest/v1/rpc/sal_pending_evidence_approvals":pending.map(id=>({id,category:"research",delivery_tool:id===ids[0]?"world_bank_indicator":id===ids[1]?"future_evidence":"crossref_doi",scope:"Sample scope"})),
       "/rest/v1/rpc/sal_approve_readonly_evidence_batch":approved,
       "/rest/v1/rpc/sal_submit_evidence_job":"00000000-0000-4000-8000-000000000001",
     }[path]??[];
@@ -55,7 +55,9 @@ try{
   await page.getByText("Review pending read-only jobs",{exact:true}).tap();
   const submit=page.getByRole("button",{name:"Approve selected jobs"});
   assert.equal(await submit.isEnabled(),false);
-  const rows=page.getByRole("checkbox",{name:/Read public Crossref/});
+  const rows=page.locator("#batch-jobs").getByRole("checkbox");
+  assert.equal(await page.getByRole("checkbox",{name:/Read public World Bank/}).count(),1);
+  assert.equal(await page.getByRole("checkbox",{name:/Read-only adapter \(future_evidence\)/}).count(),1);
   for(let i=0;i<8;i++)await rows.nth(i).check();
   assert.equal(await rows.nth(8).isEnabled(),false);
   await submit.tap();
