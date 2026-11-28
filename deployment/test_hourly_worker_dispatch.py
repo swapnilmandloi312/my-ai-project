@@ -1,0 +1,55 @@
+"""Exercise the actual hosted shell routing without real secrets or network."""
+
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import textwrap
+import unittest
+
+
+WORKFLOW = Path(__file__).resolve().parents[1] / ".github/workflows/hourly-scoped-worker.yml"
+
+
+class HourlyWorkerDispatchTest(unittest.TestCase):
+    def test_market_dispatch_is_one_scoped_job_even_if_batch_four_is_requested(self):
+        yaml = WORKFLOW.read_text()
+        self.assertRegex(yaml, r"(?m)^\s+- market-canary\s*$")
+        self.assertIn("inputs.mode == 'market-canary'", yaml)
+        self.assertIn("github.ref == 'refs/heads/main'", yaml)
+        self.assertIn("environment: production-worker", yaml)
+        self.assertIn("PGSSLMODE: verify-full", yaml)
+        script = textwrap.dedent(re.split(r"(?m)^        run: \|\s*\n", yaml, maxsplit=1)[1])
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            stub = directory / "python3"
+            stub.write_text("""#!/bin/bash
+set -eu
+test -z "${SAL_GITHUB_READ_TOKEN+x}"
+test -f "$PGSSLROOTCERT"
+test "$#" -eq 5
+test "$*" = "-m swapnil_ai_labs.evidence_worker --world-bank --batch 1"
+touch "$DISPATCH_CALLED"
+""")
+            stub.chmod(0o700)
+            marker = directory / "dispatched"
+            env = {
+                **os.environ,
+                "PATH": f"{directory}:{os.environ['PATH']}",
+                "EVENT_NAME": "workflow_dispatch",
+                "REQUESTED_BATCH": "4",
+                "REQUESTED_MODE": "market-canary",
+                "PGHOST": "localhost",
+                "PGUSER": "sal_hourly_worker.fixture",
+                "PGPASSWORD": "disposable",
+                "WORKER_CA": "disposable",
+                "SAL_GITHUB_READ_TOKEN": "disposable",
+                "DISPATCH_CALLED": str(marker),
+            }
+            subprocess.run(["bash", "-c", script], env=env, check=True, timeout=10)
+            self.assertTrue(marker.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
