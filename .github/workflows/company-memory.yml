@@ -4,6 +4,8 @@ on:
     paths:
       - 'deployment/supabase/019_company_memory.sql'
       - 'deployment/supabase/test_company_memory.sql'
+      - 'deployment/supabase/027_business_overview.sql'
+      - 'deployment/supabase/test_business_overview.sql'
       - '.github/workflows/company-memory.yml'
 permissions:
   contents: read
@@ -41,3 +43,6 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/006_agent_deliverables.sql
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/019_company_memory.sql
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_company_memory.sql
+          psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/007_leased_evidence_jobs.sql
+          psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/027_business_overview.sql
+          psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_business_overview.sql
