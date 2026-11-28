@@ -185,3 +185,9 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_world_bank_worker_fixture.sql
           PGUSER=sal_hourly_worker PGPASSWORD=synthetic-ci-worker-only python -m swapnil_ai_labs.evidence_worker --world-bank --batch 1
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_world_bank_worker_verify.sql
+      - name: Persist a founder-approved comparison from the live npm API
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/021_npm_competitive_evidence.sql
+          psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_npm_worker_fixture.sql
+          PGUSER=sal_hourly_worker PGPASSWORD=synthetic-ci-worker-only python -m swapnil_ai_labs.evidence_worker --npm --batch 1
+          psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_npm_worker_verify.sql
