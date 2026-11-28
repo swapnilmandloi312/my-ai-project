@@ -46,6 +46,7 @@ jobs:
           EVIDENCE_SCHEDULES: ${{ vars.SWAPNIL_EVIDENCE_SCHEDULES }}
           EVIDENCE_HOURLY: ${{ vars.SWAPNIL_EVIDENCE_HOURLY }}
           OPERATIONS_HOURLY: ${{ vars.SWAPNIL_OPERATIONS_HOURLY }}
+          CEO_STAGING: ${{ vars.SWAPNIL_CEO_STAGING }}
           SAL_GITHUB_READ_TOKEN: ${{ github.token }}
           PGHOST: ${{ secrets.SAL_WORKER_PGHOST }}
           PGUSER: ${{ secrets.SAL_WORKER_PGUSER }}
@@ -92,6 +93,7 @@ jobs:
             fi
             if [[ "$OPERATIONS_HOURLY" == true ]]; then
               env -u SAL_GITHUB_READ_TOKEN python3 -m swapnil_ai_labs.evidence_worker --operations --batch "$batch"
+              bash deployment/github/stage-ceo-assignments.sh
             fi
           else
             unset SAL_GITHUB_READ_TOKEN
