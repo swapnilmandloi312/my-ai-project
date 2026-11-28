@@ -1,0 +1,27 @@
+name: Live Model Evaluation
+
+on:
+  pull_request:
+    paths:
+      - 'swapnil_ai_labs/model_evaluation.py'
+      - 'swapnil_ai_labs/world_bank_evidence.py'
+      - 'tests/test_model_evaluation.py'
+      - '.github/workflows/model-evaluation-live.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  temporal-holdout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify temporal holdout using World Bank data
+        env:
+          RUN_LIVE_MODEL_EVALUATION: '1'
+        run: python -m unittest discover -s tests -p test_model_evaluation.py -v
