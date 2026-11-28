@@ -22,9 +22,11 @@ try{
   const ids=Array.from({length:9},(_,i)=>"00000000-0000-4000-8000-00000000000"+(i+1));
   let pending=ids;
   let approved=[];
+  const submitted=[];
   await page.route("https://example.supabase.co/**",async route=>{
     const path=new URL(route.request().url()).pathname;
     requests.push(path);
+    if(path.endsWith('sal_submit_evidence_job'))submitted.push(route.request().postDataJSON());
     if(path.endsWith("sal_approve_readonly_evidence_batch")){
       approved=route.request().postDataJSON().p_jobs;
       pending=pending.filter(id=>!approved.includes(id));
@@ -61,6 +63,12 @@ try{
   assert.deepEqual(approved,ids.slice(0,8));
   assert.equal(await rows.count(),1);
   assert.equal(await page.getByRole("button",{name:"Sign out"}).isEnabled(),true);
+  await page.getByLabel("Acceptance commit SHA").fill("a".repeat(40));
+  await page.getByRole("button",{name:"Prepare 14 jobs"}).tap();
+  await page.getByText("14 of 14 requests saved or already recorded.").waitFor();
+  assert.equal(new Set(submitted.slice(1).map(job=>job.p_category)).size,14);
+  assert.equal(submitted.slice(1).filter(job=>job.p_key.endsWith(":production-acceptance")).length,7);
+  assert.equal(requests.filter(x=>x.endsWith("sal_approve_readonly_evidence_batch")).length,1);
   await page.reload();
   await page.getByText("Private session restored.").waitFor();
   assert.equal(requests.filter(x=>x==="/auth/v1/token").length,1);
