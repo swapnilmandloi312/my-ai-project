@@ -183,7 +183,7 @@ $("prepare-acceptance").onsubmit=e=>{
     for(const category of categories){
       if(session!==token)break;
       try{
-        await client.submitEvidence(session,category,revision);
+        await client.submitEvidence(session,category,revision,{acceptance:true});
         prepared++;
       }catch(err){
         if(err.status===401)throw err;
