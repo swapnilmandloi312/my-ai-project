@@ -33,6 +33,7 @@ try{
     }
     const body={
       "/auth/v1/token":{access_token:accessToken},
+      "/rest/v1/rpc/sal_business_overview":{verified_categories:17,registered_categories:40,pending_approvals:3,terminal_failures:0,outreach:{verified_sent_threads:9,snapshot_date:"2026-11-28"},revenue:null},
       "/rest/v1/rpc/sal_workspace_snapshot":{workspace:"Test",role:"founder",tasks:[],reports:[]},
       "/rest/v1/rpc/sal_job_command":{role:"founder",limits:{stopped:true},profiles:[],jobs:[],events:[]},
       "/rest/v1/rpc/sal_pending_evidence_approvals":pending.map(id=>({id,category:"research",delivery_tool:id===ids[0]?"world_bank_indicator":id===ids[1]?"future_evidence":"crossref_doi",scope:"Sample scope"})),
@@ -46,6 +47,8 @@ try{
   await page.getByLabel("Account email").fill("founder@example.test");
   await page.getByLabel("Account password").fill("fixture-only");
   await page.getByRole("button",{name:"Sign in",exact:true}).tap();
+  await page.getByText("17 of 40 categories",{exact:true}).waitFor();
+  await page.getByText(/9 threads verified in Gmail Sent/).waitFor();
   await page.getByLabel("Evidence category").selectOption("research");
   await page.getByLabel("Crossref DOI").fill("10.1093/mind/lix.236.433");
   await page.getByLabel("Crossref DOI").press("Enter");
