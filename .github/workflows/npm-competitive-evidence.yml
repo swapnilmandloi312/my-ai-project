@@ -1,0 +1,29 @@
+name: npm competitive evidence
+on:
+  pull_request:
+    paths:
+      - 'swapnil_ai_labs/npm_competitive_evidence.py'
+      - 'swapnil_ai_labs/test_npm_competitive_evidence.py'
+      - '.github/workflows/npm-competitive-evidence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  comparison:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest -v swapnil_ai_labs.test_npm_competitive_evidence
+      - name: Verify two real public registry totals
+        run: |
+          python3 - <<'PY'
+          from swapnil_ai_labs.npm_competitive_evidence import package_comparison
+
+          result = package_comparison("react", "preact", "2025-01-01", "2025-01-07")
+          assert [row["package"] for row in result["packages"]] == ["react", "preact"]
+          assert all(row["downloads"] > 0 for row in result["packages"])
+          print("Verified React and Preact npm totals for the same seven calendar days")
+          PY
