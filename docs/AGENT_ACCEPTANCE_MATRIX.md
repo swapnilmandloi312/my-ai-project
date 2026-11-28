@@ -12,7 +12,7 @@ Production acceptance requires a founder-approved live job, a stored deliverable
 | `compliance` | Scoped workspace operations evidence | [Worker run](https://github.com/swapnilmandloi312/my-ai-project/actions/runs/46156887441) and private dashboard data | Verified |
 | `content_strategy` | Offline evidence export adapter; live connector pending | Export adapter + synthetic evaluator fixtures | Unverified |
 | `customer_success` | Synthetic evaluator; live adapter pending | Synthetic evaluator fixture | Unverified |
-| `data_engineering` | Offline evidence export adapter; live connector pending | Export adapter + synthetic evaluator fixtures | Unverified |
+| `data_engineering` | Scoped World Bank series quality audit | Live World Bank data and [worker persistence CI](https://github.com/swapnilmandloi312/my-ai-project/actions/runs/46175981392) | Pending founder approval |
 | `developer_relations` | Synthetic evaluator; live adapter pending | Synthetic evaluator fixture | Unverified |
 | `devops` | Scoped GitHub revision review | [Worker run](https://github.com/swapnilmandloi312/my-ai-project/actions/runs/46156678120) and private dashboard data | Verified |
 | `engineering` | Scoped GitHub revision review | Stored deliverable, success event and private dashboard data | Verified |
