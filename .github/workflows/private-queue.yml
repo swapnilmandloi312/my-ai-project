@@ -157,3 +157,9 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_crossref_worker_fixture.sql
           PGUSER=sal_hourly_worker PGPASSWORD=synthetic-ci-worker-only python -m swapnil_ai_labs.evidence_worker --crossref --batch 1
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_crossref_worker_verify.sql
+      - name: Persist the CEO brief and verify founder-approved delegation
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/016_ceo_delegation_briefs.sql
+          psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_ceo_delegation_fixture.sql
+          PGUSER=sal_hourly_worker PGPASSWORD=synthetic-ci-worker-only python -m swapnil_ai_labs.evidence_worker --operations
+          psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_ceo_delegation_verify.sql
