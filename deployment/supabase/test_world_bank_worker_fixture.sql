@@ -42,5 +42,14 @@ END $$;
 RESET SESSION AUTHORIZATION;
 
 SET ROLE authenticated;
-SELECT public.sal_job_command('test-workspace','approve',jsonb_build_object('id',current_setting('test.market_job')));
+DO $$ BEGIN
+ IF NOT EXISTS(
+  SELECT FROM jsonb_array_elements(public.sal_pending_evidence_approvals('test-workspace')) AS e
+  WHERE e->>'id'=current_setting('test.market_job') AND e->>'delivery_tool'='world_bank_indicator'
+    AND e->>'scope'='IND · SP.POP.TOTL · 2021–2023'
+ ) THEN RAISE EXCEPTION 'founder approval list lost Market Research scope'; END IF;
+ IF jsonb_array_length(public.sal_approve_readonly_evidence_batch(
+  'test-workspace',ARRAY[current_setting('test.market_job')::uuid]
+ ))<>1 THEN RAISE EXCEPTION 'Market Research missing from batch approval'; END IF;
+END $$;
 RESET ROLE;

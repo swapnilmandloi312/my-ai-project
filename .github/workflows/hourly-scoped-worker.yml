@@ -17,6 +17,7 @@ on:
           - evidence-canary
           - operations-canary
           - research-canary
+          - market-canary
         default: synthetic
 permissions:
   contents: read
@@ -27,7 +28,7 @@ jobs:
   worker:
     if: >-
       github.ref == 'refs/heads/main' &&
-      ((github.event_name == 'workflow_dispatch' && (inputs.mode == 'evidence-canary' || inputs.mode == 'operations-canary' || inputs.mode == 'research-canary')) ||
+      ((github.event_name == 'workflow_dispatch' && (inputs.mode == 'evidence-canary' || inputs.mode == 'operations-canary' || inputs.mode == 'research-canary' || inputs.mode == 'market-canary')) ||
        vars.SWAPNIL_WORKER_ENABLED == 'true' ||
        (github.event_name == 'schedule' && (vars.SWAPNIL_EVIDENCE_HOURLY == 'true' || vars.SWAPNIL_OPERATIONS_HOURLY == 'true')))
     runs-on: ubuntu-24.04
@@ -76,6 +77,8 @@ jobs:
             env -u SAL_GITHUB_READ_TOKEN python3 -m swapnil_ai_labs.evidence_worker --operations --batch "$canary_batch"
           elif [[ "$REQUESTED_MODE" == research-canary ]]; then
             env -u SAL_GITHUB_READ_TOKEN python3 -m swapnil_ai_labs.evidence_worker --crossref --batch 1
+          elif [[ "$REQUESTED_MODE" == market-canary ]]; then
+            env -u SAL_GITHUB_READ_TOKEN python3 -m swapnil_ai_labs.evidence_worker --world-bank --batch 1
           elif [[ "$EVENT_NAME" == schedule && ( "$EVIDENCE_HOURLY" == true || "$OPERATIONS_HOURLY" == true ) ]]; then
             batch=4
             if [[ "$EVIDENCE_HOURLY" == true && "$OPERATIONS_HOURLY" == true ]]; then

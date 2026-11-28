@@ -7,6 +7,8 @@ on:
       - 'swapnil_ai_labs/evidence_worker.py'
       - 'swapnil_ai_labs/test_cloud_worker.py'
       - '.github/workflows/private-queue.yml'
+      - '.github/workflows/hourly-scoped-worker.yml'
+      - 'deployment/test_hourly_worker_dispatch.py'
 permissions:
   contents: read
 jobs:
@@ -67,6 +69,7 @@ jobs:
           test "$(PGUSER=sal_hourly_worker PGPASSWORD=synthetic-ci-worker-only psql -X -qAt -v ON_ERROR_STOP=1 -c "SELECT coalesce(sal_ops.claim_github_evidence_job()::text,'idle')")" = idle
           PGUSER=sal_hourly_worker PGPASSWORD=synthetic-ci-worker-only python -m swapnil_ai_labs.evidence_worker
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_evidence_job_verify.sql
+      - run: python3 -m unittest -v deployment/test_hourly_worker_dispatch.py
       - name: Persist eight live GitHub deliverables in disposable PostgreSQL
         env:
           SAL_GITHUB_READ_TOKEN: ${{ github.token }}
@@ -172,6 +175,9 @@ jobs:
       - name: Persist a founder-approved market series from the live World Bank API
         run: |
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/018_world_bank_market_evidence.sql
+          for migration in 014_readonly_batch_approval 015_pending_evidence_approvals 020_world_bank_batch_approval; do
+            psql -X -v ON_ERROR_STOP=1 -f "deployment/supabase/$migration.sql"
+          done
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_world_bank_worker_fixture.sql
           PGUSER=sal_hourly_worker PGPASSWORD=synthetic-ci-worker-only python -m swapnil_ai_labs.evidence_worker --world-bank --batch 1
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_world_bank_worker_verify.sql
