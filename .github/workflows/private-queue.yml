@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'deployment/supabase/**'
+      - 'deployment/github/*stage-ceo-assignments.sh'
+      - '.github/workflows/hourly-scoped-worker.yml'
       - 'swapnil_ai_labs/cloud_worker.py'
       - 'swapnil_ai_labs/evidence_worker.py'
       - 'swapnil_ai_labs/test_cloud_worker.py'
@@ -172,6 +174,8 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_ceo_auto_staging_fixture.sql
           PGUSER=sal_hourly_worker PGPASSWORD=synthetic-ci-worker-only python -m swapnil_ai_labs.evidence_worker --operations
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_ceo_auto_staging_verify.sql
+          bash deployment/github/test-stage-ceo-assignments.sh
+          EVENT_NAME=schedule OPERATIONS_HOURLY=true CEO_STAGING=true PGUSER=sal_hourly_worker PGPASSWORD=synthetic-ci-worker-only bash deployment/github/stage-ceo-assignments.sh
       - name: Persist a founder-approved market series from the live World Bank API
         run: |
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/018_world_bank_market_evidence.sql
