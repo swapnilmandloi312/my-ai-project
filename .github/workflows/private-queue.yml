@@ -7,6 +7,8 @@ on:
       - 'swapnil_ai_labs/evidence_worker.py'
       - 'swapnil_ai_labs/test_cloud_worker.py'
       - '.github/workflows/private-queue.yml'
+      - '.github/workflows/hourly-scoped-worker.yml'
+      - 'deployment/test_hourly_worker_dispatch.py'
 permissions:
   contents: read
 jobs:
@@ -67,6 +69,7 @@ jobs:
           test "$(PGUSER=sal_hourly_worker PGPASSWORD=synthetic-ci-worker-only psql -X -qAt -v ON_ERROR_STOP=1 -c "SELECT coalesce(sal_ops.claim_github_evidence_job()::text,'idle')")" = idle
           PGUSER=sal_hourly_worker PGPASSWORD=synthetic-ci-worker-only python -m swapnil_ai_labs.evidence_worker
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_evidence_job_verify.sql
+      - run: python3 -m unittest -v deployment/test_hourly_worker_dispatch.py
       - name: Persist eight live GitHub deliverables in disposable PostgreSQL
         env:
           SAL_GITHUB_READ_TOKEN: ${{ github.token }}
