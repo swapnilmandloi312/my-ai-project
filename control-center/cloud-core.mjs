@@ -4,7 +4,12 @@ export const evidenceContracts=Object.freeze({
   ...Object.fromEntries(["security","privacy","compliance","it_ops","observability","incident_response","integration"].map(category=>[category,"snapshot"]))
 });
 export function validateConfig(c){if(!c||typeof c.url!=="string"||!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(c.url)||typeof c.key!=="string"||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(c.key))throw Error("Cloud configuration unavailable");return c}
-export function cloudClient(config,fetcher=fetch){const c=validateConfig(config);async function call(path,body,token){const headers={"apikey":c.key,"Content-Type":"application/json"};if(token)headers.Authorization="Bearer "+token;const r=await fetcher(c.url+path,{method:"POST",headers,body:JSON.stringify(body),cache:"no-store",credentials:"omit",redirect:"error"});if(!r.ok){const err=Error(r.status===401||r.status===403?"Access denied or session expired":"Cloud request failed");err.status=r.status;throw err;}if(r.status===204)return null;return r.json()}return {async signIn(email,password){const r=await call("/auth/v1/token?grant_type=password",{email,password});if(typeof r?.access_token!=="string"||!r.access_token)throw Error("No session returned");return r.access_token},async snapshot(token){if(!token)throw Error("Sign in first");const r=await call("/rest/v1/rpc/sal_workspace_snapshot",{p_slug:"swapnil-ai-labs"},token);if(!r||typeof r.workspace!=="string"||!Array.isArray(r.tasks)||!Array.isArray(r.reports))throw Error("No approved workspace membership");return r},async jobCommand(token,action,args={}){if(!token)throw Error("Sign in first");if(!["snapshot","submit","approve","configure","agent_pause"].includes(action))throw Error("Unknown job command");const r=await call("/rest/v1/rpc/sal_job_command",{p_slug:"swapnil-ai-labs",p_action:action,p_args:args},token);if(!r||typeof r!=="object")throw Error("Invalid queue response");if(action==="snapshot"&&(!["founder","operator","viewer"].includes(r.role)||!Array.isArray(r.jobs)||!Array.isArray(r.events)||!Array.isArray(r.profiles)||!r.limits))throw Error("Invalid queue snapshot");return r},async approveEvidenceBatch(token,ids){
+export function cloudClient(config,fetcher=fetch){const c=validateConfig(config);async function call(path,body,token){const headers={"apikey":c.key,"Content-Type":"application/json"};if(token)headers.Authorization="Bearer "+token;const r=await fetcher(c.url+path,{method:"POST",headers,body:JSON.stringify(body),cache:"no-store",credentials:"omit",redirect:"error"});if(!r.ok){const err=Error(r.status===401||r.status===403?"Access denied or session expired":"Cloud request failed");err.status=r.status;throw err;}if(r.status===204)return null;return r.json()}return {async signIn(email,password){const r=await call("/auth/v1/token?grant_type=password",{email,password});if(typeof r?.access_token!=="string"||!r.access_token)throw Error("No session returned");return r.access_token},async snapshot(token){if(!token)throw Error("Sign in first");const r=await call("/rest/v1/rpc/sal_workspace_snapshot",{p_slug:"swapnil-ai-labs"},token);if(!r||typeof r.workspace!=="string"||!Array.isArray(r.tasks)||!Array.isArray(r.reports))throw Error("No approved workspace membership");return r},async jobCommand(token,action,args={}){if(!token)throw Error("Sign in first");if(!["snapshot","submit","approve","configure","agent_pause"].includes(action))throw Error("Unknown job command");const r=await call("/rest/v1/rpc/sal_job_command",{p_slug:"swapnil-ai-labs",p_action:action,p_args:args},token);if(!r||typeof r!=="object")throw Error("Invalid queue response");if(action==="snapshot"&&(!["founder","operator","viewer"].includes(r.role)||!Array.isArray(r.jobs)||!Array.isArray(r.events)||!Array.isArray(r.profiles)||!r.limits))throw Error("Invalid queue snapshot");return r},async pendingEvidence(token){
+ if(!token)throw Error("Sign in first");
+ const rows=await call("/rest/v1/rpc/sal_pending_evidence_approvals",{p_slug:"swapnil-ai-labs"},token);
+ if(!Array.isArray(rows)||rows.some(row=>!row||["id","category","delivery_tool","scope"].some(key=>typeof row[key]!=="string")))throw Error("Invalid pending evidence list");
+ return rows;
+},async approveEvidenceBatch(token,ids){
 if(!token)throw Error("Sign in first");
 if(!Array.isArray(ids)||ids.length<1||ids.length>8||new Set(ids).size!==ids.length||
    ids.some(id=>typeof id!=="string"||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)))
@@ -16,7 +21,7 @@ if(!Array.isArray(result)||result.length!==ids.length)throw Error("Invalid batch
 return result;
 },async submitEngineeringEvidence(token,revision){
 return this.submitEvidence(token,"engineering",revision);
-},async submitEvidence(token,category,input){
+},async submitEvidence(token,category,input,{acceptance=false}={}){
 if(!token)throw Error("Sign in first");
 if(!Object.hasOwn(evidenceContracts,category))throw Error("Unsupported evidence category");
 const field=evidenceContracts[category];
@@ -29,7 +34,7 @@ if(field==="doi"){
 if(field==="snapshot")value="workspace";
 const id=await call("/rest/v1/rpc/sal_submit_evidence_job",{
   p_slug:"swapnil-ai-labs",p_category:category,
-  p_key:category+":"+(field==="snapshot"?new Date().toISOString().slice(0,13):value),
+  p_key:category+":"+(field==="snapshot"?acceptance?"production-acceptance":new Date().toISOString().slice(0,13):value),
   p_refs:{[field]:value}
 },token);
 if(typeof id!=="string"||!/^[0-9a-f-]{36}$/.test(id))throw Error("Invalid evidence job ID");

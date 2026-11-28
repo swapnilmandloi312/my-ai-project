@@ -1,4 +1,4 @@
-import {cloudClient,evidenceContracts} from "./cloud-core.mjs?v=mobile-session-1";import config from "./cloud-config.mjs?v=mobile-session-1";import {renderQueue,clearQueue} from "./queue-ui.mjs?v=mobile-session-1";
+import {cloudClient,evidenceContracts} from "./cloud-core.mjs?v=approval-rows-1";import config from "./cloud-config.mjs?v=approval-rows-1";import {renderQueue,clearQueue} from "./queue-ui.mjs?v=approval-rows-1";
 const $=id=>document.getElementById(id);let client,token="",busy=false;
 const sessionKey="swapnil-ai-labs:founder-session:"+config?.url;
 let expiryTimer;
@@ -25,7 +25,7 @@ function restore(){
     else sessionStorage.removeItem(sessionKey);
   }catch{}
 }
-function note(s){$("notice").textContent=s}function clear(){token="";clearTimeout(expiryTimer);try{sessionStorage.removeItem(sessionKey)}catch{}$("batch-panel").hidden=true;$("batch-panel").open=false;$("evidence-batch").hidden=true;$("evidence-batch").reset();$("batch-status").textContent="";$("recurring-evidence").hidden=true;$("recurring-evidence").reset();$("recurring-status").textContent="";$("agent-inventory").replaceChildren();$("inventory-status").textContent="";$("engineering-evidence").hidden=true;$("engineering-evidence").reset();$("evidence-category").onchange?.();$("founder-action-status").textContent="";clearQueue();$("workspace").hidden=true;$("cloud-tasks").replaceChildren();$("cloud-reports").replaceChildren();$("cloud-deliverables").replaceChildren();$("deliverable-status").textContent="";$("cloud-schedules").replaceChildren();$("schedule-status").textContent=""}function controls(){ $("signin").disabled=busy||!!token||!client;$("refresh-cloud").disabled=busy||!token;$("signout").disabled=busy||!token}
+function note(s){$("notice").textContent=s}function clear(){token="";clearTimeout(expiryTimer);try{sessionStorage.removeItem(sessionKey)}catch{}$("batch-panel").hidden=true;$("batch-panel").open=false;$("evidence-batch").hidden=true;$("batch-jobs").replaceChildren();$("approve-evidence-batch").disabled=true;$("batch-status").textContent="";$("recurring-evidence").hidden=true;$("recurring-evidence").reset();$("recurring-status").textContent="";$("agent-inventory").replaceChildren();$("inventory-status").textContent="";$("prepare-acceptance").hidden=true;$("prepare-acceptance").reset();$("prepare-status").textContent="";$("engineering-evidence").hidden=true;$("engineering-evidence").reset();$("evidence-category").onchange?.();$("founder-action-status").textContent="";clearQueue();$("workspace").hidden=true;$("cloud-tasks").replaceChildren();$("cloud-reports").replaceChildren();$("cloud-deliverables").replaceChildren();$("deliverable-status").textContent="";$("cloud-schedules").replaceChildren();$("schedule-status").textContent=""}function controls(){ $("signin").disabled=busy||!!token||!client;$("refresh-cloud").disabled=busy||!token;$("signout").disabled=busy||!token}
 function render(s){$("workspace-title").textContent=s.workspace+" · "+s.role;$("counts").textContent=s.profiles+" profiles · "+s.paused+" cloud controls paused · "+s.tasks.length+" tasks";for(const [id,rows,format] of [["cloud-tasks",s.tasks,t=>[t.title,t.priority+" · "+t.status]],["cloud-reports",s.reports,r=>[r.source+" · "+r.status,JSON.stringify(r.summary)]]]){const root=$(id);root.replaceChildren();for(const item of rows){const d=document.createElement("article");d.className="gate";const [a,b]=format(item);const h=document.createElement("strong");h.textContent=a;const p=document.createElement("span");p.textContent=b;d.append(h,p);root.append(d)}}$("workspace").hidden=false}
 async function renderDeliverables(){
   const root=$("cloud-deliverables");
@@ -77,9 +77,10 @@ async function refresh(){
   render(snapshot);
   $("engineering-evidence").hidden=!(config.queueEnabled===true && snapshot.role==="founder");
   $("recurring-evidence").hidden=$("engineering-evidence").hidden;
+  $("prepare-acceptance").hidden=$("engineering-evidence").hidden;
   $("batch-panel").hidden=$("engineering-evidence").hidden;
   $("founder-action-status").textContent=config.queueEnabled!==true?"Job submissions are disabled for this deployment.":snapshot.role!=="founder"?"Engineering submissions require founder access.":"";
-const [deliverables]=await Promise.all([renderDeliverables(),renderSchedules()]);
+const [deliverables]=await Promise.all([renderDeliverables(),renderSchedules(),renderPendingEvidence()]);
   if(config?.queueEnabled===true){
     try{renderInventory(await renderQueue(client,token,act),deliverables)}
     catch(e){clearQueue();$("agent-inventory").replaceChildren();$("inventory-status").textContent="Agent inventory unavailable.";note("Private report loaded; job queue unavailable: "+e.message)}
@@ -100,11 +101,48 @@ function renderInventory(queue,deliverables){
     card.append(heading,detail);root.append(card);
   }
 }
+const batchPermissions={
+  git_revision:"Read a public GitHub commit",
+  crossref_doi:"Read public Crossref citation metadata",
+  workspace_operations:"Read scoped workspace operational evidence"
+};
+function selectedEvidence(){
+  return [...$("batch-jobs").querySelectorAll("input:checked")];
+}
+function updateBatchSelection(){
+  const count=selectedEvidence().length;
+  $("approve-evidence-batch").disabled=count===0;
+  for(const input of $("batch-jobs").querySelectorAll("input"))
+    input.disabled=count>=8&&!input.checked;
+}
+async function renderPendingEvidence(){
+  const root=$("batch-jobs"), status=$("batch-status");
+  root.replaceChildren();updateBatchSelection();
+  if($("batch-panel").hidden)return;
+  const session=token;
+  try{
+    const rows=await client.pendingEvidence(session);
+    if(session!==token)return;
+    status.textContent=rows.length?"":"No eligible jobs awaiting approval.";
+    for(const row of rows){
+      const permission=batchPermissions[row.delivery_tool];
+      if(typeof permission!=="string")continue;
+      const label=document.createElement("label"), input=document.createElement("input");
+      label.className="gate";input.type="checkbox";input.value=row.id;
+      input.onchange=updateBatchSelection;
+      label.append(input,document.createTextNode(row.category+" · "+permission+" · "+row.scope));
+      root.append(label);
+    }
+  }catch(e){
+    if(session===token)status.textContent="Pending approvals unavailable: "+e.message;
+  }
+}
 $("evidence-batch").onsubmit=e=>{
   e.preventDefault();
   if(e.target!==$("evidence-batch")||$("batch-panel").hidden||!$("batch-panel").open||
     (e.submitter&&e.submitter.id!=="approve-evidence-batch"))return;
-  const ids=$("batch-job-ids").value.trim().split(/[\s,]+/);
+  const ids=selectedEvidence().map(input=>input.value);
+  if(!ids.length||ids.length>8)return;
   if(!confirm("Approve this batch of "+ids.length+" pending read-only evidence jobs?"))return;
   act(async()=>{await client.approveEvidenceBatch(token,ids);await refresh();
     $("batch-status").textContent=ids.length+" jobs approved and queued.";}, "batch-status");
@@ -133,6 +171,31 @@ async function act(fn,status="notice"){
     $(e.status===401?"notice":status).textContent=e.message;
   }finally{busy=false;controls()}
 }
+$("prepare-acceptance").onsubmit=e=>{
+  e.preventDefault();
+  if($("prepare-acceptance").hidden)return;
+  const revision=$("acceptance-revision").value.trim();
+  if(!/^[a-f0-9]{40}$/.test(revision))return;
+  const categories=Object.keys(evidenceContracts).filter(category=>!["engineering","research"].includes(category));
+  act(async()=>{
+    const session=token, failures=[];
+    let prepared=0;
+    for(const category of categories){
+      if(session!==token)break;
+      try{
+        await client.submitEvidence(session,category,revision,{acceptance:true});
+        prepared++;
+      }catch(err){
+        if(err.status===401)throw err;
+        failures.push(category);
+      }
+    }
+    if(session!==token)return;
+    $("prepare-status").textContent=prepared+" of "+categories.length+" requests saved or already recorded."+
+      (failures.length?" Could not save: "+failures.join(", ")+".":"");
+    await refresh();
+  },"prepare-status");
+};
 $("engineering-evidence").onsubmit=e=>{
   e.preventDefault();
   if(e.target!==$("engineering-evidence")||$("engineering-evidence").hidden||

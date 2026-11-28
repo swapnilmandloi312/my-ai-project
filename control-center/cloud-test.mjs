@@ -41,7 +41,7 @@ const elements=new Map();
 globalThis.document={
   getElementById(id){
     if(!elements.has(id))elements.set(id,{hidden:true,value:"",textContent:"",
-      replaceChildren(){},addEventListener(name,callback){this[name]=callback}});
+      replaceChildren(){},querySelectorAll(){return []},addEventListener(name,callback){this[name]=callback}});
     return elements.get(id);
   }
 };

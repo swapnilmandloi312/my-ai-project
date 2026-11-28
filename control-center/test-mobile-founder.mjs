@@ -19,13 +19,24 @@ try{
   const page=await browser.newPage({...devices["Pixel 7"]});
   const accessToken="fixture."+Buffer.from(JSON.stringify({exp:Math.floor(Date.now()/1000)+1800})).toString("base64url")+".fixture";
   const requests=[];
+  const ids=Array.from({length:9},(_,i)=>"00000000-0000-4000-8000-00000000000"+(i+1));
+  let pending=ids;
+  let approved=[];
+  const submitted=[];
   await page.route("https://example.supabase.co/**",async route=>{
     const path=new URL(route.request().url()).pathname;
     requests.push(path);
+    if(path.endsWith('sal_submit_evidence_job'))submitted.push(route.request().postDataJSON());
+    if(path.endsWith("sal_approve_readonly_evidence_batch")){
+      approved=route.request().postDataJSON().p_jobs;
+      pending=pending.filter(id=>!approved.includes(id));
+    }
     const body={
       "/auth/v1/token":{access_token:accessToken},
       "/rest/v1/rpc/sal_workspace_snapshot":{workspace:"Test",role:"founder",tasks:[],reports:[]},
       "/rest/v1/rpc/sal_job_command":{role:"founder",limits:{stopped:true},profiles:[],jobs:[],events:[]},
+      "/rest/v1/rpc/sal_pending_evidence_approvals":pending.map(id=>({id,category:"research",delivery_tool:"crossref_doi",scope:"10.1093/mind/lix.236.433"})),
+      "/rest/v1/rpc/sal_approve_readonly_evidence_batch":approved,
       "/rest/v1/rpc/sal_submit_evidence_job":"00000000-0000-4000-8000-000000000001",
     }[path]??[];
     await route.fulfill({json:body,headers:{"access-control-allow-origin":"*","access-control-allow-headers":"authorization,apikey,content-type"}});
@@ -41,11 +52,23 @@ try{
   await page.getByText(/submitted for separate approval/).waitFor();
   assert.equal(requests.filter(x=>x.endsWith("sal_submit_evidence_job")).length,1);
   assert.equal(requests.filter(x=>x.endsWith("sal_approve_readonly_evidence_batch")).length,0);
-  await page.getByText("Approve multiple queued jobs", {exact:true}).tap();
-  await page.getByLabel("Pending read-only job IDs (one to eight)").fill("invalid");
-  await page.getByRole("button",{name:"Approve evidence batch"}).tap();
-  await page.locator("#batch-status").getByText(/one to eight distinct job UUIDs/).waitFor();
+  await page.getByText("Review pending read-only jobs",{exact:true}).tap();
+  const submit=page.getByRole("button",{name:"Approve selected jobs"});
+  assert.equal(await submit.isEnabled(),false);
+  const rows=page.getByRole("checkbox",{name:/Read public Crossref/});
+  for(let i=0;i<8;i++)await rows.nth(i).check();
+  assert.equal(await rows.nth(8).isEnabled(),false);
+  await submit.tap();
+  await page.locator("#batch-status").getByText("8 jobs approved and queued.").waitFor();
+  assert.deepEqual(approved,ids.slice(0,8));
+  assert.equal(await rows.count(),1);
   assert.equal(await page.getByRole("button",{name:"Sign out"}).isEnabled(),true);
+  await page.getByLabel("Acceptance commit SHA").fill("a".repeat(40));
+  await page.getByRole("button",{name:"Prepare 14 jobs"}).tap();
+  await page.getByText("14 of 14 requests saved or already recorded.").waitFor();
+  assert.equal(new Set(submitted.slice(1).map(job=>job.p_category)).size,14);
+  assert.equal(submitted.slice(1).filter(job=>job.p_key.endsWith(":production-acceptance")).length,7);
+  assert.equal(requests.filter(x=>x.endsWith("sal_approve_readonly_evidence_batch")).length,1);
   await page.reload();
   await page.getByText("Private session restored.").waitFor();
   assert.equal(requests.filter(x=>x==="/auth/v1/token").length,1);
