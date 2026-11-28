@@ -13,10 +13,15 @@ WORKFLOW = Path(__file__).resolve().parents[1] / ".github/workflows/hourly-scope
 
 
 class HourlyWorkerDispatchTest(unittest.TestCase):
-    def test_market_dispatch_is_one_scoped_job_even_if_batch_four_is_requested(self):
+    def test_external_canaries_are_one_scoped_job_even_if_batch_four_is_requested(self):
+        for mode, adapter in (("market-canary", "world-bank"), ("npm-canary", "npm")):
+            with self.subTest(mode=mode):
+                self.assert_one_job(mode, adapter)
+
+    def assert_one_job(self, mode, adapter):
         yaml = WORKFLOW.read_text()
-        self.assertRegex(yaml, r"(?m)^\s+- market-canary\s*$")
-        self.assertIn("inputs.mode == 'market-canary'", yaml)
+        self.assertRegex(yaml, rf"(?m)^\s+- {mode}\s*$")
+        self.assertIn(f"inputs.mode == '{mode}'", yaml)
         self.assertIn("github.ref == 'refs/heads/main'", yaml)
         self.assertIn("environment: production-worker", yaml)
         self.assertIn("PGSSLMODE: verify-full", yaml)
@@ -29,7 +34,7 @@ set -eu
 test -z "${SAL_GITHUB_READ_TOKEN+x}"
 test -f "$PGSSLROOTCERT"
 test "$#" -eq 5
-test "$*" = "-m swapnil_ai_labs.evidence_worker --world-bank --batch 1"
+test "$*" = "-m swapnil_ai_labs.evidence_worker --$DISPATCH_ADAPTER --batch 1"
 touch "$DISPATCH_CALLED"
 """)
             stub.chmod(0o700)
@@ -39,7 +44,8 @@ touch "$DISPATCH_CALLED"
                 "PATH": f"{directory}:{os.environ['PATH']}",
                 "EVENT_NAME": "workflow_dispatch",
                 "REQUESTED_BATCH": "4",
-                "REQUESTED_MODE": "market-canary",
+                "REQUESTED_MODE": mode,
+                "DISPATCH_ADAPTER": adapter,
                 "PGHOST": "localhost",
                 "PGUSER": "sal_hourly_worker.fixture",
                 "PGPASSWORD": "disposable",
