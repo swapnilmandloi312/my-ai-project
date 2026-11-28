@@ -9,7 +9,7 @@ from swapnil_ai_labs.public_github_evidence import MAX_RESPONSE, REPOSITORY, pub
 
 
 COMMUNICATIONS_CATEGORIES = frozenset({
-    "content_strategy", "developer_relations", "growth", "marketing_analytics",
+    "content_strategy", "developer_relations", "marketing_analytics", "video_production",
 })
 
 REPOSITORY_URL = f"https://github.com/{REPOSITORY}"
@@ -61,8 +61,8 @@ def communications_deliverable(category, revision):
     }
     paths = change["changed_paths"]
     if category == "content_strategy":
-        evidence = [path for path in paths if path.startswith(("docs/", "distribution/", "research/"))
-                    and path.lower().endswith((".md", ".rst")) or path == "README.md"]
+        evidence = [path for path in paths if (path.startswith(("docs/", "distribution/", "research/"))
+                        and path.lower().endswith((".md", ".rst"))) or path == "README.md"]
         return {**common,
                 "deliverable_type": "source_backed_editorial_brief",
                 "story_angle": "Explain the documented change and how to reproduce it"
@@ -78,14 +78,17 @@ def communications_deliverable(category, revision):
                 "changed_examples": examples,
                 "changed_documentation": documentation,
                 "handoff_check": "Reproduce changed examples with clean environment and document expected output"}
-    metrics = _distribution_metrics()
-    if category == "marketing_analytics":
-        return {**common, **metrics,
-                "deliverable_type": "repository_distribution_measurement",
-                "attribution": "Unavailable from aggregate repository counters",
-                "measurement_plan": "Compare the same counters over time and instrument consented campaign links separately"}
-    return {**common, **metrics,
-            "deliverable_type": "repository_growth_experiment_brief",
-            "hypothesis": "A reproducible example may help prospective developers evaluate this change",
-            "proposed_experiment": "Compare a release-note link with a reproducible tutorial link",
-            "primary_metric": "Qualified developer visits, requiring separately approved instrumentation"}
+    if category == "video_production":
+        demo_paths = [path for path in paths if path.startswith(("examples/", "integrations/", "website/"))
+                      or path.rsplit("/", 1)[-1].startswith(("demo", "quickstart"))]
+        shots = [{"shot": "Show changed surface and reproduction", "sources": demo_paths[:6]}] if demo_paths else []
+        shots.append({"shot": "Show exact revision", "sources": [change["source_url"]]})
+        return {**common,
+                "deliverable_type": "revision_demo_shot_list",
+                "demo_sources": demo_paths,
+                "shots": shots,
+                "capture_gate": "Check the demo runs and obtain rights for any recorded material before filming"}
+    return {**common, **_distribution_metrics(),
+            "deliverable_type": "repository_distribution_measurement",
+            "attribution": "Unavailable from aggregate repository counters",
+            "measurement_plan": "Compare the same counters over time and instrument consented campaign links separately"}
