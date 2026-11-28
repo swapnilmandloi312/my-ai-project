@@ -1,4 +1,4 @@
-import {cloudClient,evidenceContracts} from "./cloud-core.mjs?v=approval-rows-1";import config from "./cloud-config.mjs?v=approval-rows-1";import {renderQueue,clearQueue} from "./queue-ui.mjs?v=approval-rows-1";
+import {cloudClient,evidenceContracts} from "./cloud-core.mjs?v=approval-rows-2";import config from "./cloud-config.mjs?v=approval-rows-2";import {renderQueue,clearQueue} from "./queue-ui.mjs?v=approval-rows-2";
 const $=id=>document.getElementById(id);let client,token="",busy=false;
 const sessionKey="swapnil-ai-labs:founder-session:"+config?.url;
 let expiryTimer;
@@ -104,6 +104,7 @@ function renderInventory(queue,deliverables){
 const batchPermissions={
   git_revision:"Read a public GitHub commit",
   crossref_doi:"Read public Crossref citation metadata",
+  world_bank_indicator:"Read public World Bank indicators",
   workspace_operations:"Read scoped workspace operational evidence"
 };
 function selectedEvidence(){
@@ -125,8 +126,9 @@ async function renderPendingEvidence(){
     if(session!==token)return;
     status.textContent=rows.length?"":"No eligible jobs awaiting approval.";
     for(const row of rows){
-      const permission=batchPermissions[row.delivery_tool];
-      if(typeof permission!=="string")continue;
+      const permission=Object.hasOwn(batchPermissions,row.delivery_tool)
+        ? batchPermissions[row.delivery_tool]
+        : "Read-only adapter ("+row.delivery_tool+")";
       const label=document.createElement("label"), input=document.createElement("input");
       label.className="gate";input.type="checkbox";input.value=row.id;
       input.onchange=updateBatchSelection;
