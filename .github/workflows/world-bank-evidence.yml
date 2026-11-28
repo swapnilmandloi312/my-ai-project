@@ -1,0 +1,30 @@
+name: World Bank market evidence
+on:
+  pull_request:
+    paths:
+      - 'swapnil_ai_labs/world_bank_evidence.py'
+      - 'swapnil_ai_labs/test_world_bank_evidence.py'
+      - '.github/workflows/world-bank-evidence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  market:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest -v swapnil_ai_labs.test_world_bank_evidence
+      - name: Verify a real India population series
+        run: |
+          python3 - <<'PY'
+          from swapnil_ai_labs.world_bank_evidence import market_indicator
+
+          result = market_indicator("IND", "SP.POP.TOTL", 2021, 2023)
+          assert result["latest_observed"]["year"] == 2023
+          assert result["latest_observed"]["value"] > 1_300_000_000
+          assert len(result["observations"]) == 3
+          print("World Bank Market Research source verified on three annual observations")
+          PY
