@@ -169,6 +169,9 @@ jobs:
       - name: Persist a founder-approved market series from the live World Bank API
         run: |
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/018_world_bank_market_evidence.sql
+          for migration in 014_readonly_batch_approval 015_pending_evidence_approvals 020_world_bank_batch_approval; do
+            psql -X -v ON_ERROR_STOP=1 -f "deployment/supabase/$migration.sql"
+          done
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_world_bank_worker_fixture.sql
           PGUSER=sal_hourly_worker PGPASSWORD=synthetic-ci-worker-only python -m swapnil_ai_labs.evidence_worker --world-bank --batch 1
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_world_bank_worker_verify.sql
