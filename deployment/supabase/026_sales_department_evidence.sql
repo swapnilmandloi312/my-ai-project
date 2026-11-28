@@ -11,7 +11,7 @@ LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
 DECLARE campaigns sal_ops.company_memory%ROWTYPE; gmail sal_ops.company_memory%ROWTYPE;
  customer sal_ops.company_memory%ROWTYPE; support sal_ops.company_memory%ROWTYPE;
  enabled integer; completed integer; partner_completed boolean;
- sent integer; reported integer; reply_threads integer; active_accounts integer;
+ sent integer; reported integer; active_accounts integer;
  risks integer; onboardings integer; open_cases integer; overdue integer;
  result jsonb; provenance jsonb;
 BEGIN
@@ -22,15 +22,14 @@ BEGIN
   AND memory_key ~ '^outreach\.gmail-evidence\.[0-9]{4}-[0-9]{2}-[0-9]{2}$'
   ORDER BY memory_key DESC,revision DESC LIMIT 1;
  IF jsonb_typeof(campaigns.body->'campaigns')='array' THEN
-  SELECT count(*) FILTER (WHERE row->'enabled'='true'::jsonb),
-         count(*) FILTER (WHERE row->>'last_run'='completed'),
-         bool_or(row->>'last_run'='completed') FILTER (WHERE row->>'title'='Brand & Speaker Partnerships')
+  SELECT count(*) FILTER (WHERE item->'enabled'='true'::jsonb),
+         count(*) FILTER (WHERE item->>'last_run'='completed'),
+         bool_or(item->>'last_run'='completed') FILTER (WHERE item->>'title'='Brand & Speaker Partnerships')
   INTO enabled,completed,partner_completed
-  FROM jsonb_array_elements(campaigns.body->'campaigns') AS row;
+  FROM jsonb_array_elements(campaigns.body->'campaigns') AS item;
  END IF;
  sent:=sal_ops.sales_evidence_count(gmail.body->'threads_with_sent_label');
  reported:=sal_ops.sales_evidence_count(gmail.body->'explicit_sent_thread_links');
- reply_threads:=sal_ops.sales_evidence_count(gmail.body->'threads_with_non_sent_messages');
 
  CASE p_category
  WHEN 'sales_ops' THEN
@@ -95,6 +94,24 @@ BEGIN
 END $$;
 
 REVOKE ALL ON FUNCTION sal_ops.sales_evidence_count(jsonb),sal_ops.sales_department_snapshot(uuid,text)
+ FROM PUBLIC,anon,authenticated,service_role,sal_job_worker,sal_hourly_worker;
+
+CREATE FUNCTION sal_ops.sales_department_evidence(p_id uuid,p_lease uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $
+DECLARE w uuid; category_name text;
+BEGIN
+ SELECT id INTO STRICT w FROM sal_ops.workspaces WHERE slug=sal_ops.bound_worker_slug();
+ SELECT q.category INTO category_name FROM sal_ops.jobs q
+  JOIN sal_ops.job_limits l ON l.workspace_id=q.workspace_id
+  JOIN sal_ops.agent_controls a ON a.workspace_id=q.workspace_id AND a.category=q.category
+  WHERE q.workspace_id=w AND q.id=p_id AND q.lease_id=p_lease
+   AND q.lease_until>statement_timestamp() AND q.state='running' AND q.approved_by IS NOT NULL
+   AND q.delivery_tool='workspace_operations' AND q.evidence='{"snapshot":"workspace"}'::jsonb
+   AND NOT l.stopped AND NOT a.paused;
+ IF NOT FOUND THEN RAISE EXCEPTION 'active sales operations lease required' USING ERRCODE='42501'; END IF;
+ RETURN sal_ops.sales_department_snapshot(w,category_name);
+END $;
+REVOKE ALL ON FUNCTION sal_ops.sales_department_evidence(uuid,uuid)
  FROM PUBLIC,anon,authenticated,service_role,sal_job_worker,sal_hourly_worker;
 
 COMMIT;
