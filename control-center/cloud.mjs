@@ -1,4 +1,4 @@
-import {cloudClient,evidenceContracts} from "./cloud-core.mjs?v=approval-rows-2";import config from "./cloud-config.mjs?v=approval-rows-2";import {renderQueue,clearQueue} from "./queue-ui.mjs?v=approval-rows-2";
+import {cloudClient,evidenceContracts} from "./cloud-core.mjs?v=business-evidence-1";import config from "./cloud-config.mjs?v=business-evidence-1";import {renderQueue,clearQueue} from "./queue-ui.mjs?v=business-evidence-1";
 const $=id=>document.getElementById(id);let client,token="",busy=false;
 const sessionKey="swapnil-ai-labs:founder-session:"+config?.url;
 let expiryTimer;
@@ -25,7 +25,7 @@ function restore(){
     else sessionStorage.removeItem(sessionKey);
   }catch{}
 }
-function note(s){$("notice").textContent=s}function clear(){token="";clearTimeout(expiryTimer);try{sessionStorage.removeItem(sessionKey)}catch{}$("batch-panel").hidden=true;$("batch-panel").open=false;$("evidence-batch").hidden=true;$("batch-jobs").replaceChildren();$("approve-evidence-batch").disabled=true;$("batch-status").textContent="";$("recurring-evidence").hidden=true;$("recurring-evidence").reset();$("recurring-status").textContent="";$("agent-inventory").replaceChildren();$("inventory-status").textContent="";$("prepare-acceptance").hidden=true;$("prepare-acceptance").reset();$("prepare-status").textContent="";$("engineering-evidence").hidden=true;$("engineering-evidence").reset();$("evidence-category").onchange?.();$("founder-action-status").textContent="";clearQueue();$("workspace").hidden=true;$("cloud-tasks").replaceChildren();$("cloud-reports").replaceChildren();$("cloud-deliverables").replaceChildren();$("deliverable-status").textContent="";$("cloud-schedules").replaceChildren();$("schedule-status").textContent=""}function controls(){ $("signin").disabled=busy||!!token||!client;$("refresh-cloud").disabled=busy||!token;$("signout").disabled=busy||!token}
+function note(s){$("notice").textContent=s}function clear(){token="";clearTimeout(expiryTimer);try{sessionStorage.removeItem(sessionKey)}catch{}$("batch-panel").hidden=true;$("batch-panel").open=false;$("evidence-batch").hidden=true;$("batch-jobs").replaceChildren();$("approve-evidence-batch").disabled=true;$("batch-status").textContent="";$("recurring-evidence").hidden=true;$("recurring-evidence").reset();$("recurring-status").textContent="";$("business-overview").replaceChildren();$("business-status").textContent="";$("agent-inventory").replaceChildren();$("inventory-status").textContent="";$("prepare-acceptance").hidden=true;$("prepare-acceptance").reset();$("prepare-status").textContent="";$("engineering-evidence").hidden=true;$("engineering-evidence").reset();$("evidence-category").onchange?.();$("founder-action-status").textContent="";clearQueue();$("workspace").hidden=true;$("cloud-tasks").replaceChildren();$("cloud-reports").replaceChildren();$("cloud-deliverables").replaceChildren();$("deliverable-status").textContent="";$("cloud-schedules").replaceChildren();$("schedule-status").textContent=""}function controls(){ $("signin").disabled=busy||!!token||!client;$("refresh-cloud").disabled=busy||!token;$("signout").disabled=busy||!token}
 function render(s){$("workspace-title").textContent=s.workspace+" · "+s.role;$("counts").textContent=s.profiles+" profiles · "+s.paused+" cloud controls paused · "+s.tasks.length+" tasks";for(const [id,rows,format] of [["cloud-tasks",s.tasks,t=>[t.title,t.priority+" · "+t.status]],["cloud-reports",s.reports,r=>[r.source+" · "+r.status,JSON.stringify(r.summary)]]]){const root=$(id);root.replaceChildren();for(const item of rows){const d=document.createElement("article");d.className="gate";const [a,b]=format(item);const h=document.createElement("strong");h.textContent=a;const p=document.createElement("span");p.textContent=b;d.append(h,p);root.append(d)}}$("workspace").hidden=false}
 async function renderDeliverables(){
   const root=$("cloud-deliverables");
@@ -72,6 +72,32 @@ async function renderSchedules(){
     status.textContent="Schedule index unavailable: "+e.message;
   }
 }
+async function renderBusiness(role){
+  const root=$("business-overview"), status=$("business-status");
+  root.replaceChildren();status.textContent="";
+  if(!["founder","operator"].includes(role))return;
+  const session=token;
+  try{
+    const overview=await client.businessOverview(session);
+    if(session!==token)return;
+    const outreach=overview.outreach;
+    const metrics=[
+      ["Production evidence",overview.verified_categories+" of "+overview.registered_categories+" categories"],
+      ["Evidence queue",overview.pending_approvals+" awaiting approval · "+overview.terminal_failures+" terminal failures"],
+      ["Outreach",outreach&&Number.isSafeInteger(outreach.verified_sent_threads)
+        ? outreach.verified_sent_threads+" threads verified in Gmail Sent · "+outreach.snapshot_date+" · Delivery and conversion unverified"
+        : "No verified outreach snapshot available"],
+      ["Revenue","No verified revenue source connected"]
+    ];
+    for(const [label,value] of metrics){
+      const item=document.createElement("article"), title=document.createElement("strong"), detail=document.createElement("span");
+      item.className="gate";title.textContent=label;detail.textContent=value;
+      item.append(title,detail);root.append(item);
+    }
+  }catch(e){
+    if(session===token)status.textContent="Business overview unavailable: "+e.message;
+  }
+}
 async function refresh(){
   const snapshot=await client.snapshot(token);
   render(snapshot);
@@ -80,7 +106,7 @@ async function refresh(){
   $("prepare-acceptance").hidden=$("engineering-evidence").hidden;
   $("batch-panel").hidden=$("engineering-evidence").hidden;
   $("founder-action-status").textContent=config.queueEnabled!==true?"Job submissions are disabled for this deployment.":snapshot.role!=="founder"?"Engineering submissions require founder access.":"";
-const [deliverables]=await Promise.all([renderDeliverables(),renderSchedules(),renderPendingEvidence()]);
+const [deliverables]=await Promise.all([renderDeliverables(),renderSchedules(),renderPendingEvidence(),renderBusiness(snapshot.role)]);
   if(config?.queueEnabled===true){
     try{renderInventory(await renderQueue(client,token,act),deliverables)}
     catch(e){clearQueue();$("agent-inventory").replaceChildren();$("inventory-status").textContent="Agent inventory unavailable.";note("Private report loaded; job queue unavailable: "+e.message)}
