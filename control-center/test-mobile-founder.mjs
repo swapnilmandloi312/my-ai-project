@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import {createServer} from "node:http";
+import {readFile} from "node:fs/promises";
+import {chromium,devices} from "playwright";
+
+const config={url:"https://example.supabase.co",key:"sb_publishable_fixture",queueEnabled:true};
+const allowed=new Set(["cloud.html","cloud.mjs","cloud-core.mjs","cloud-config.mjs","queue-ui.mjs","style.css"]);
+const server=createServer(async(req,res)=>{
+  const file=new URL(req.url,"http://localhost").pathname.slice(1);
+  if(!allowed.has(file)){res.writeHead(404).end();return}
+  const contents=file==="cloud-config.mjs"?"export default "+JSON.stringify(config):
+    await readFile(new URL("./"+file,import.meta.url));
+  res.writeHead(200,{"Content-Type":file.endsWith(".mjs")?"text/javascript":file.endsWith(".css")?"text/css":"text/html"});
+  res.end(contents);
+});
+await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+const browser=await chromium.launch();
+try{
+  const page=await browser.newPage({...devices["Pixel 7"]});
+  const accessToken="fixture."+Buffer.from(JSON.stringify({exp:Math.floor(Date.now()/1000)+1800})).toString("base64url")+".fixture";
+  const requests=[];
+  await page.route("https://example.supabase.co/**",async route=>{
+    const path=new URL(route.request().url()).pathname;
+    requests.push(path);
+    const body={
+      "/auth/v1/token":{access_token:accessToken},
+      "/rest/v1/rpc/sal_workspace_snapshot":{workspace:"Test",role:"founder",tasks:[],reports:[]},
+      "/rest/v1/rpc/sal_job_command":{role:"founder",limits:{stopped:true},profiles:[],jobs:[],events:[]},
+      "/rest/v1/rpc/sal_submit_evidence_job":"00000000-0000-4000-8000-000000000001",
+    }[path]??[];
+    await route.fulfill({json:body,headers:{"access-control-allow-origin":"*","access-control-allow-headers":"authorization,apikey,content-type"}});
+  });
+  page.on("dialog",d=>d.accept());
+  await page.goto("http://127.0.0.1:"+server.address().port+"/cloud.html");
+  await page.getByLabel("Account email").fill("founder@example.test");
+  await page.getByLabel("Account password").fill("fixture-only");
+  await page.getByRole("button",{name:"Sign in",exact:true}).tap();
+  await page.getByLabel("Evidence category").selectOption("research");
+  await page.getByLabel("Crossref DOI").fill("10.1093/mind/lix.236.433");
+  await page.getByLabel("Crossref DOI").press("Enter");
+  await page.getByText(/submitted for separate approval/).waitFor();
+  assert.equal(requests.filter(x=>x.endsWith("sal_submit_evidence_job")).length,1);
+  assert.equal(requests.filter(x=>x.endsWith("sal_approve_readonly_evidence_batch")).length,0);
+  await page.getByText("Approve multiple queued jobs", {exact:true}).tap();
+  await page.getByLabel("Pending read-only job IDs (one to eight)").fill("invalid");
+  await page.getByRole("button",{name:"Approve evidence batch"}).tap();
+  await page.locator("#batch-status").getByText(/one to eight distinct job UUIDs/).waitFor();
+  assert.equal(await page.getByRole("button",{name:"Sign out"}).isEnabled(),true);
+  await page.reload();
+  await page.getByText("Private session restored.").waitFor();
+  assert.equal(requests.filter(x=>x==="/auth/v1/token").length,1);
+  await page.getByRole("button",{name:"Sign out"}).tap();
+  await page.getByText("Signed out.",{exact:true}).waitFor();
+  await page.reload();
+  assert.equal(await page.getByRole("button",{name:"Sign in",exact:true}).isEnabled(),true);
+  await page.evaluate(()=>{
+    sessionStorage.setItem("swapnil-ai-labs:founder-session:https://example.supabase.co",
+      JSON.stringify({token:"expired",expiry:1}));
+  });
+  await page.reload();
+  assert.equal(await page.getByRole("button",{name:"Sign in",exact:true}).isEnabled(),true);
+  assert.equal(await page.evaluate(()=>sessionStorage.length),0);
+  console.log("Mobile Research submission, batch isolation, session restore, expiry and logout passed.");
+}finally{
+  await browser.close();
+  server.close();
+}
