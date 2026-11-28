@@ -7,7 +7,7 @@ The Git revision adapter can inspect an immutable commit in a host-selected chec
 | `architecture` | Live GitHub revision adapter | Approved staging job, live GitHub API, persisted result, event and dashboard index | Unverified
 | `automation` | Live GitHub revision adapter | Approved staging job, live GitHub API, persisted result, event and dashboard index | Unverified
 | `backend` | Live GitHub revision adapter | Approved staging job, live GitHub API, persisted result, event and dashboard index | Unverified
-| `ceo` | Synthetic evaluator; live adapter pending | Synthetic evaluator fixture | Unverified |
+| `ceo` | Leased workspace operations brief and founder delegation proposal | Persisted CEO brief, approval-pending child, execution event and dashboard evidence in CI | Unverified |
 | `competitive_intelligence` | Offline evidence export adapter; live connector pending | Export adapter + synthetic evaluator fixtures | Unverified |
 | `compliance` | Offline evidence export adapter; live connector pending | Export adapter + synthetic evaluator fixtures | Unverified |
 | `content_strategy` | Offline evidence export adapter; live connector pending | Export adapter + synthetic evaluator fixtures | Unverified |
