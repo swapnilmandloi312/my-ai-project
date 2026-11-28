@@ -4,6 +4,11 @@ on:
     - cron: '17 * * * *'
   workflow_dispatch:
     inputs:
+      batch_size:
+        description: Maximum jobs for an Engineering or Operations canary
+        type: choice
+        options: ['1', '2', '3', '4']
+        default: '1'
       mode:
         description: Worker queue
         type: choice
@@ -34,6 +39,7 @@ jobs:
           persist-credentials: false
       - name: Run bounded approved jobs
         env:
+          REQUESTED_BATCH: ${{ inputs.batch_size }}
           REQUESTED_MODE: ${{ inputs.mode }}
           EVENT_NAME: ${{ github.event_name }}
           EVIDENCE_SCHEDULES: ${{ vars.SWAPNIL_EVIDENCE_SCHEDULES }}
@@ -59,10 +65,15 @@ jobs:
           printf '%s\n' "$WORKER_CA" > "$ca"
           unset WORKER_CA
           export PGSSLROOTCERT="$ca"
+          case "$REQUESTED_BATCH" in
+            ''|1) canary_batch=1 ;;
+            2|3|4) canary_batch="$REQUESTED_BATCH" ;;
+            *) exit 1 ;;
+          esac
           if [[ "$REQUESTED_MODE" == evidence-canary ]]; then
-            python3 -m swapnil_ai_labs.evidence_worker --public-github --batch 1
+            python3 -m swapnil_ai_labs.evidence_worker --public-github --batch "$canary_batch"
           elif [[ "$REQUESTED_MODE" == operations-canary ]]; then
-            env -u SAL_GITHUB_READ_TOKEN python3 -m swapnil_ai_labs.evidence_worker --operations --batch 1
+            env -u SAL_GITHUB_READ_TOKEN python3 -m swapnil_ai_labs.evidence_worker --operations --batch "$canary_batch"
           elif [[ "$REQUESTED_MODE" == research-canary ]]; then
             env -u SAL_GITHUB_READ_TOKEN python3 -m swapnil_ai_labs.evidence_worker --crossref --batch 1
           elif [[ "$EVENT_NAME" == schedule && ( "$EVIDENCE_HOURLY" == true || "$OPERATIONS_HOURLY" == true ) ]]; then
