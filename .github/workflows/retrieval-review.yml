@@ -1,0 +1,26 @@
+name: Private retrieval review
+on:
+  pull_request:
+    paths:
+      - 'research/*retrieval_review.py'
+      - 'research/RETRIEVAL_REVIEW.md'
+      - 'intelligence/context.py'
+      - '.github/workflows/retrieval-review.yml'
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest -v research.test_retrieval_review
+      - name: Build and verify private review bundle
+        run: |
+          revision=$(git rev-parse HEAD)
+          bundle="$RUNNER_TEMP/retrieval-review"
+          python3 -m research.retrieval_review build "$bundle" --revision "$revision"
+          python3 -m research.retrieval_review verify "$bundle" --revision "$revision"
+          test "$(wc -l < "$bundle/results.jsonl")" -eq 648
