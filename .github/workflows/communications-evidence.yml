@@ -1,0 +1,36 @@
+name: Communications evidence
+on:
+  pull_request:
+    paths:
+      - 'swapnil_ai_labs/*communications_evidence.py'
+      - 'swapnil_ai_labs/public_github_evidence.py'
+      - '.github/workflows/communications-evidence.yml'
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest -v swapnil_ai_labs.test_communications_evidence
+      - name: Verify four deliverables against real GitHub APIs
+        env:
+          SAL_GITHUB_READ_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          from swapnil_ai_labs.communications_evidence import communications_deliverable
+          research = "f77fb0e241e1c6ab306a1aa482780559295455dc"
+          web = "b842d610c5701ed77cf4f3700e2cce7da445883a"
+          content = communications_deliverable("content_strategy", research)
+          devrel = communications_deliverable("developer_relations", web)
+          analytics = communications_deliverable("marketing_analytics", research)
+          video = communications_deliverable("video_production", web)
+          assert "research/RETRIEVAL_REVIEW.md" in content["source_documents"]
+          assert "website/apps/README.md" in devrel["changed_documentation"]
+          assert set(analytics["repository_engagement"]) == {"stars", "forks"}
+          assert "website/apps/index.html" in video["demo_sources"]
+          print("Four category deliverables verified from immutable commits and live repository metrics")
+          PY
