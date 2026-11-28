@@ -191,3 +191,9 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_npm_worker_fixture.sql
           PGUSER=sal_hourly_worker PGPASSWORD=synthetic-ci-worker-only python -m swapnil_ai_labs.evidence_worker --npm --batch 1
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_npm_worker_verify.sql
+      - name: Persist a founder-approved quality audit from the live World Bank API
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/022_world_bank_data_quality.sql
+          psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_data_quality_worker_fixture.sql
+          PGUSER=sal_hourly_worker PGPASSWORD=synthetic-ci-worker-only python -m swapnil_ai_labs.evidence_worker --world-bank-quality --batch 1
+          psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_data_quality_worker_verify.sql
