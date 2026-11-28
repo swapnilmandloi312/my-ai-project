@@ -9,7 +9,7 @@ from swapnil_ai_labs.cloud_worker import sql
 from swapnil_ai_labs.crossref_evidence import bibliography
 from swapnil_ai_labs.evidence_tools import encode_deliverable, execute_read_only
 from swapnil_ai_labs.npm_competitive_evidence import package_comparison
-from swapnil_ai_labs.world_bank_evidence import market_indicator
+from swapnil_ai_labs.world_bank_evidence import indicator_quality, market_indicator
 
 
 def operations_deliverable(job):
@@ -37,12 +37,16 @@ def crossref_deliverable(job):
 def world_bank_deliverable(job):
     evidence = job["evidence"]
     required = {"country", "indicator", "start_year", "end_year"}
-    if job["category"] != "market_research" or not isinstance(evidence, dict) or set(evidence) != required:
-        raise ValueError("approved World Bank market indicator request required")
+    category, reader = {
+        "world_bank_indicator": ("market_research", market_indicator),
+        "world_bank_quality": ("data_engineering", indicator_quality),
+    }[job["tool"]]
+    if job["category"] != category or not isinstance(evidence, dict) or set(evidence) != required:
+        raise ValueError("approved World Bank indicator request required")
     return {
-        "category": "market_research", "tool": "world_bank_indicator", "kind": "evidence_review",
+        "category": category, "tool": job["tool"], "kind": "evidence_review",
         "recorded_evidence": evidence, "requires_review": True,
-        "source_evidence": market_indicator(**evidence),
+        "source_evidence": reader(**evidence),
     }
 
 
@@ -58,7 +62,8 @@ def npm_deliverable(job):
     }
 
 
-def run_one(checkout=None, *, public_github=False, operations=False, crossref=False, world_bank=False, npm=False):
+def run_one(checkout=None, *, public_github=False, operations=False, crossref=False, world_bank=False, npm=False,
+            world_bank_quality=False):
     claim = (
         "SELECT coalesce(sal_ops.claim_github_evidence_job()::text,'null');"
         if public_github else "SELECT coalesce(sal_ops.claim_evidence_job()::text,'null');"
@@ -71,6 +76,8 @@ def run_one(checkout=None, *, public_github=False, operations=False, crossref=Fa
         claim = "SELECT coalesce(sal_ops.claim_world_bank_evidence_job()::text,'null');"
     if npm:
         claim = "SELECT coalesce(sal_ops.claim_npm_evidence_job()::text,'null');"
+    if world_bank_quality:
+        claim = "SELECT coalesce(sal_ops.claim_world_bank_quality_job()::text,'null');"
     job = json.loads(sql(claim))
     if job is None:
         return "idle"
@@ -79,7 +86,7 @@ def run_one(checkout=None, *, public_github=False, operations=False, crossref=Fa
             result = operations_deliverable(job)
         elif job["tool"] == "crossref_doi":
             result = crossref_deliverable(job)
-        elif job["tool"] == "world_bank_indicator":
+        elif job["tool"] in {"world_bank_indicator", "world_bank_quality"}:
             result = world_bank_deliverable(job)
         elif job["tool"] == "npm_download_comparison":
             result = npm_deliverable(job)
@@ -112,13 +119,15 @@ def main():
     source.add_argument("--operations", action="store_true")
     source.add_argument("--crossref", action="store_true")
     source.add_argument("--world-bank", action="store_true")
+    source.add_argument("--world-bank-quality", action="store_true")
     source.add_argument("--npm", action="store_true")
     parser.add_argument("--batch", type=int, choices=range(1, 5), default=1)
     args = parser.parse_args()
     try:
         for _ in range(args.batch):
             outcome = run_one(args.checkout, public_github=args.public_github, operations=args.operations,
-                              crossref=args.crossref, world_bank=args.world_bank, npm=args.npm)
+                              crossref=args.crossref, world_bank=args.world_bank, npm=args.npm,
+                              world_bank_quality=args.world_bank_quality)
             if outcome != "stored":
                 break
     except (RuntimeError, TimeoutExpired, ValueError, KeyError, OSError):
