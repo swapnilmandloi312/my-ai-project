@@ -1,6 +1,31 @@
-import {cloudClient,evidenceContracts} from "./cloud-core.mjs?v=readonly-batch-1";import config from "./cloud-config.mjs?v=readonly-batch-1";import {renderQueue,clearQueue} from "./queue-ui.mjs?v=readonly-batch-1";
+import {cloudClient,evidenceContracts} from "./cloud-core.mjs?v=mobile-session-1";import config from "./cloud-config.mjs?v=mobile-session-1";import {renderQueue,clearQueue} from "./queue-ui.mjs?v=mobile-session-1";
 const $=id=>document.getElementById(id);let client,token="",busy=false;
-function note(s){$("notice").textContent=s}function clear(){token="";$("evidence-batch").hidden=true;$("evidence-batch").reset();$("batch-status").textContent="";$("recurring-evidence").hidden=true;$("recurring-evidence").reset();$("recurring-status").textContent="";$("agent-inventory").replaceChildren();$("inventory-status").textContent="";$("engineering-evidence").hidden=true;$("engineering-evidence").reset();$("founder-action-status").textContent="";clearQueue();$("workspace").hidden=true;$("cloud-tasks").replaceChildren();$("cloud-reports").replaceChildren();$("cloud-deliverables").replaceChildren();$("deliverable-status").textContent="";$("cloud-schedules").replaceChildren();$("schedule-status").textContent=""}function controls(){ $("signin").disabled=busy||!!token||!client;$("refresh-cloud").disabled=busy||!token;$("signout").disabled=busy||!token}
+const sessionKey="swapnil-ai-labs:founder-session:"+config?.url;
+let expiryTimer;
+function expiryOf(value){
+  try{
+    const payload=value.split(".")[1].replace(/-/g,"+").replace(/_/g,"/");
+    const exp=JSON.parse(atob(payload)).exp;
+    return Number.isSafeInteger(exp)?exp*1000:0;
+  }catch{return 0}
+}
+function remember(value,deadline=0){
+  token=value;
+  clearTimeout(expiryTimer);
+  const expiry=Math.min(expiryOf(value),deadline||Date.now()+60*60*1000);
+  if(expiry>Date.now()){
+    try{sessionStorage.setItem(sessionKey,JSON.stringify({token:value,expiry}));}catch{}
+    expiryTimer=setTimeout(()=>{clear();controls();note("Session expired. Sign in to continue.");},expiry-Date.now());
+  }
+}
+function restore(){
+  try{
+    const saved=JSON.parse(sessionStorage.getItem(sessionKey));
+    if(saved?.expiry>Date.now()&&expiryOf(saved.token)>Date.now())remember(saved.token,saved.expiry);
+    else sessionStorage.removeItem(sessionKey);
+  }catch{}
+}
+function note(s){$("notice").textContent=s}function clear(){token="";clearTimeout(expiryTimer);try{sessionStorage.removeItem(sessionKey)}catch{}$("batch-panel").hidden=true;$("batch-panel").open=false;$("evidence-batch").hidden=true;$("evidence-batch").reset();$("batch-status").textContent="";$("recurring-evidence").hidden=true;$("recurring-evidence").reset();$("recurring-status").textContent="";$("agent-inventory").replaceChildren();$("inventory-status").textContent="";$("engineering-evidence").hidden=true;$("engineering-evidence").reset();$("founder-action-status").textContent="";clearQueue();$("workspace").hidden=true;$("cloud-tasks").replaceChildren();$("cloud-reports").replaceChildren();$("cloud-deliverables").replaceChildren();$("deliverable-status").textContent="";$("cloud-schedules").replaceChildren();$("schedule-status").textContent=""}function controls(){ $("signin").disabled=busy||!!token||!client;$("refresh-cloud").disabled=busy||!token;$("signout").disabled=busy||!token}
 function render(s){$("workspace-title").textContent=s.workspace+" · "+s.role;$("counts").textContent=s.profiles+" profiles · "+s.paused+" cloud controls paused · "+s.tasks.length+" tasks";for(const [id,rows,format] of [["cloud-tasks",s.tasks,t=>[t.title,t.priority+" · "+t.status]],["cloud-reports",s.reports,r=>[r.source+" · "+r.status,JSON.stringify(r.summary)]]]){const root=$(id);root.replaceChildren();for(const item of rows){const d=document.createElement("article");d.className="gate";const [a,b]=format(item);const h=document.createElement("strong");h.textContent=a;const p=document.createElement("span");p.textContent=b;d.append(h,p);root.append(d)}}$("workspace").hidden=false}
 async function renderDeliverables(){
   const root=$("cloud-deliverables");
@@ -52,7 +77,7 @@ async function refresh(){
   render(snapshot);
   $("engineering-evidence").hidden=!(config.queueEnabled===true && snapshot.role==="founder");
   $("recurring-evidence").hidden=$("engineering-evidence").hidden;
-  $("evidence-batch").hidden=$("engineering-evidence").hidden;
+  $("batch-panel").hidden=$("engineering-evidence").hidden;
   $("founder-action-status").textContent=config.queueEnabled!==true?"Job submissions are disabled for this deployment.":snapshot.role!=="founder"?"Engineering submissions require founder access.":"";
 const [deliverables]=await Promise.all([renderDeliverables(),renderSchedules()]);
   if(config?.queueEnabled===true){
@@ -77,11 +102,12 @@ function renderInventory(queue,deliverables){
 }
 $("evidence-batch").onsubmit=e=>{
   e.preventDefault();
-  if($("evidence-batch").hidden)return;
+  if(e.target!==$("evidence-batch")||$("batch-panel").hidden||!$("batch-panel").open||
+    (e.submitter&&e.submitter.id!=="approve-evidence-batch"))return;
   const ids=$("batch-job-ids").value.trim().split(/[\s,]+/);
   if(!confirm("Approve this batch of "+ids.length+" pending read-only evidence jobs?"))return;
   act(async()=>{await client.approveEvidenceBatch(token,ids);await refresh();
-    $("batch-status").textContent=ids.length+" jobs approved and queued.";});
+    $("batch-status").textContent=ids.length+" jobs approved and queued.";}, "batch-status");
 };
 $("recurring-evidence").onsubmit=e=>{
   e.preventDefault();
@@ -99,10 +125,18 @@ $("revoke-recurring").onclick=()=>{
   if(!key||!confirm("Revoke future automatic approvals for "+key+"? Already queued jobs require a separate stop."))return;
   act(async()=>{await client.revokeScheduleApproval(token,key);await refresh();$("recurring-status").textContent="Future approvals revoked.";});
 };
-async function act(fn){if(busy)return;busy=true;controls();try{await fn()}catch(e){clear();note(e.message)}finally{busy=false;controls()}}
+async function act(fn,status="notice"){
+  if(busy)return;
+  busy=true;controls();
+  try{await fn()}catch(e){
+    if(e.status===401)clear();
+    $(e.status===401?"notice":status).textContent=e.message;
+  }finally{busy=false;controls()}
+}
 $("engineering-evidence").onsubmit=e=>{
   e.preventDefault();
-  if($("engineering-evidence").hidden)return;
+  if(e.target!==$("engineering-evidence")||$("engineering-evidence").hidden||
+    (e.submitter&&e.submitter.id!=="request-evidence"))return;
   const category=$("evidence-category").value;
   const revision=$("engineering-revision").value.trim();
   act(async()=>{
@@ -125,5 +159,6 @@ $("evidence-category").onchange=()=>{
   $("engineering-revision").value="";
 };
 try{client=cloudClient(config);note("Sign in with your approved application account.")}catch(e){note(e.message)}
-$("login").addEventListener("submit",e=>{e.preventDefault();act(async()=>{const password=$("password").value;$("password").value="";token=await client.signIn($("email").value,password);try{note("Authenticated private snapshot loaded.");await refresh()}catch(err){try{await client.logout(token)}catch{}throw err}})});
-$("refresh-cloud").onclick=()=>act(async()=>{note("Private snapshot refreshed.");await refresh()});$("signout").onclick=()=>act(async()=>{try{await client.logout(token);note("Signed out.")}catch{note("Local session cleared; server sign-out could not be confirmed.")}finally{clear()}});controls();
+$("login").addEventListener("submit",e=>{e.preventDefault();act(async()=>{const password=$("password").value;$("password").value="";remember(await client.signIn($("email").value,password));try{note("Authenticated private snapshot loaded.");await refresh()}catch(err){clear();throw err}})});
+$("refresh-cloud").onclick=()=>act(async()=>{note("Private snapshot refreshed.");await refresh()});$("signout").onclick=()=>act(async()=>{try{await client.logout(token);note("Signed out.")}catch{note("Local session cleared; server sign-out could not be confirmed.")}finally{clear()}});restore();controls();
+if(token&&client)act(async()=>{await refresh();note("Private session restored.");});
