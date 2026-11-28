@@ -91,3 +91,35 @@ def market_indicator(country, indicator, start_year, end_year):
         "observations": [{"year": year, "value": value} for year, value in observations.items()],
         "latest_observed": latest,
     }
+
+
+def indicator_quality(country, indicator, start_year, end_year):
+    """Audit availability and indicator-specific value constraints for the requested series."""
+    series = market_indicator(country, indicator, start_year, end_year)
+    missing = []
+    invalid = []
+    observed = 0
+    for observation in series["observations"]:
+        year, value = observation["year"], observation["value"]
+        if value is None:
+            missing.append(year)
+            continue
+        observed += 1
+        if (indicator == "SP.POP.TOTL" and value % 1 != 0
+                or indicator == "IT.NET.USER.ZS" and value > 100):
+            invalid.append(year)
+
+    return {
+        "deliverable_type": "world_bank_series_quality_audit",
+        "source": series["source"],
+        "source_url": series["source_url"],
+        "country": country,
+        "indicator": indicator,
+        "unit": series["unit"],
+        "period": {"start_year": start_year, "end_year": end_year},
+        "expected_observations": end_year - start_year + 1,
+        "observed": observed,
+        "missing_years": missing,
+        "invalid_value_years": invalid,
+        "quality_status": "review_required" if missing or invalid else "checks_passed",
+    }
