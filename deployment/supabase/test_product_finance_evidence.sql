@@ -28,7 +28,7 @@ FROM (VALUES
 ) fixture(id,workspace_id,category,key,state);
 
 INSERT INTO sal_ops.agent_deliverables(workspace_id,job_id,category,tool,body,commit_lease)
-VALUES('11111111-1111-1111-1111-111111111111','33333333-0000-0000-0000-000000000004','engineering','workspace_operations','{}','44444444-0000-0000-0000-000000000004');
+VALUES('11111111-1111-1111-1111-111111111111','33333333-0000-0000-0000-000000000004','engineering','workspace_operations','{"category":"engineering","tool":"workspace_operations","kind":"evidence_review","requires_review":true}','44444444-0000-0000-0000-000000000004');
 CREATE FUNCTION sal_ops.test_product_finance_route(p_id uuid,p_lease uuid) RETURNS jsonb
 LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$
  SELECT sal_ops.product_finance_evidence(p_id,p_lease);
