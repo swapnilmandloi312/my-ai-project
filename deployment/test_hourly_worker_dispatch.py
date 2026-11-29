@@ -15,7 +15,8 @@ WORKFLOW = Path(__file__).resolve().parents[1] / ".github/workflows/hourly-scope
 class HourlyWorkerDispatchTest(unittest.TestCase):
     def test_external_canaries_are_one_scoped_job_even_if_batch_four_is_requested(self):
         for mode, adapter in (("market-canary", "world-bank"), ("npm-canary", "npm"),
-                              ("data-engineering-canary", "world-bank-quality")):
+                              ("data-engineering-canary", "world-bank-quality"),
+                              ("model-evaluation-canary", "model-eval")):
             with self.subTest(mode=mode):
                 self.assert_one_job(mode, adapter)
 

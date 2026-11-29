@@ -197,3 +197,9 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_data_quality_worker_fixture.sql
           PGUSER=sal_hourly_worker PGPASSWORD=synthetic-ci-worker-only python -m swapnil_ai_labs.evidence_worker --world-bank-quality --batch 1
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_data_quality_worker_verify.sql
+      - name: Persist a founder-approved forecasting benchmark using live World Bank observations
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/028_world_bank_model_evaluation.sql
+          psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_model_eval_worker_fixture.sql
+          PGUSER=sal_hourly_worker PGPASSWORD=synthetic-ci-worker-only python -m swapnil_ai_labs.evidence_worker --model-eval --batch 1
+          psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_model_eval_worker_verify.sql
