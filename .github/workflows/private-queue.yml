@@ -203,3 +203,9 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_model_eval_worker_fixture.sql
           PGUSER=sal_hourly_worker PGPASSWORD=synthetic-ci-worker-only python -m swapnil_ai_labs.evidence_worker --model-eval --batch 1
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_model_eval_worker_verify.sql
+      - name: Verify all eight department routes through approved scoped leases
+        run: |
+          for migration in 019_company_memory 024_admin_operations_evidence 025_product_finance_evidence 029_department_evidence_routing; do
+            psql -X -v ON_ERROR_STOP=1 -f "deployment/supabase/$migration.sql"
+          done
+          psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_department_evidence_routing.sql
