@@ -18,8 +18,11 @@ def eligible(policy, *, workspace, category, tool, data_scope, stopped,
     """Advisory only: trusted runtime must independently enforce all gates atomically."""
     if type(policy) is not Policy or stopped is not False or paused is not False:
         return False
-    if category not in PROFILES or not all(type(x) is str and x for x in
-            (workspace, category, tool, data_scope)):
+    if not all(type(x) is str and x for x in
+            (workspace, category, tool, data_scope, risk, operation,
+             policy.workspace, policy.category, policy.tool, policy.data_scope)):
+        return False
+    if category not in PROFILES:
         return False
     if (workspace, category, tool, data_scope) != (
             policy.workspace, policy.category, policy.tool, policy.data_scope):
