@@ -33,6 +33,7 @@ BEGIN
 
  CASE p_category
  WHEN 'sales_ops' THEN
+  IF enabled IS NULL AND sent IS NULL THEN RAISE EXCEPTION 'validated sales aggregate required' USING ERRCODE='22023'; END IF;
   result:=jsonb_build_object('kind','outbound_pipeline_evidence','enabled_campaigns',enabled,
    'completed_campaign_runs',completed,'gmail_sent_threads',sent,'verified_pipeline_value',NULL,
    'stage_basis','campaign operation and Gmail sent-label coverage');
@@ -40,12 +41,16 @@ BEGIN
    jsonb_build_object('key',campaigns.memory_key,'revision',campaigns.revision),
    jsonb_build_object('key',gmail.memory_key,'revision',gmail.revision));
  WHEN 'growth' THEN
+  IF reported IS NULL OR sent IS NULL OR sent>reported THEN
+   RAISE EXCEPTION 'validated sent-evidence coverage required' USING ERRCODE='22023';
+  END IF;
   result:=jsonb_build_object('kind','outbound_growth_measurement','reported_sent_links',reported,
    'gmail_sent_threads',sent,'send_evidence_coverage_pct',
    CASE WHEN reported>0 AND sent BETWEEN 0 AND reported THEN round(100.0*sent/reported,2) END,
    'verified_deliveries',NULL,'verified_conversions',NULL,'conversion_rate',NULL);
   provenance:=jsonb_build_array(jsonb_build_object('key',gmail.memory_key,'revision',gmail.revision));
  WHEN 'lead_research' THEN
+  IF completed IS NULL AND reported IS NULL THEN RAISE EXCEPTION 'validated source coverage required' USING ERRCODE='22023'; END IF;
   result:=jsonb_build_object('kind','lead_source_coverage_audit','campaigns_enabled',enabled,
    'campaign_runs_completed',completed,'sent_thread_citations',reported,'verified_sent_thread_citations',sent,
    'verified_qualified_leads',NULL,'source_status','campaign records contain no verified lead qualification');
@@ -53,6 +58,7 @@ BEGIN
    jsonb_build_object('key',campaigns.memory_key,'revision',campaigns.revision),
    jsonb_build_object('key',gmail.memory_key,'revision',gmail.revision));
  WHEN 'partnership' THEN
+  IF partner_completed IS NULL THEN RAISE EXCEPTION 'partnership campaign status required' USING ERRCODE='22023'; END IF;
   result:=jsonb_build_object('kind','partnership_channel_evidence','partnership_campaign_run_completed',
    partner_completed,'qualified_partner_replies',NULL,'signed_partnerships',NULL);
   provenance:=jsonb_build_array(jsonb_build_object('key',campaigns.memory_key,'revision',campaigns.revision));
