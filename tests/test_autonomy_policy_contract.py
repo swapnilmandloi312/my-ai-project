@@ -21,3 +21,9 @@ class AutonomyPolicyTests(unittest.TestCase):
                     self.assertFalse(eligible(policy, **{**request, key:value}))
             self.assertFalse(eligible(policy, **{**request, "cost_micros":False}))
             self.assertFalse(eligible(replace(policy, max_runs=25), **request))
+            for key in ("workspace", "category", "tool", "data_scope", "risk", "operation"):
+                for malformed in ([], {}, None, 1, True, ""):
+                    with self.subTest(category=category, key=key, malformed=malformed):
+                        self.assertFalse(eligible(policy, **{**request, key: malformed}))
+            for key in ("workspace", "category", "tool", "data_scope"):
+                self.assertFalse(eligible(replace(policy, **{key: []}), **request))
