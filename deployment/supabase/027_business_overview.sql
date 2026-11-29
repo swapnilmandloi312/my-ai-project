@@ -8,7 +8,7 @@ BEGIN
  IF w IS NULL THEN RAISE EXCEPTION 'business overview access denied' USING ERRCODE='42501'; END IF;
 
  SELECT jsonb_build_object(
-   'snapshot_date',substring(memory_key from 24),
+   'snapshot_date',right(memory_key,10),
    'verified_sent_threads',body->'threads_with_sent_label',
    'delivery_confirmed',NULL,'conversion_confirmed',NULL)
  INTO outreach
