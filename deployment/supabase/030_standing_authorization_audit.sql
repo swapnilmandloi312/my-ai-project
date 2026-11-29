@@ -17,17 +17,7 @@ BEGIN
  FROM sal_ops.jobs j
  WHERE p.workspace_id=w AND p.schedule_key=p_key AND p.created_by=who AND p.enabled
  AND j.workspace_id=w AND j.id=p.template_job AND j.approved_by IS NOT NULL
- AND j.delivery_tool='git_revision' AND j.evidence->>'source_revision' ~ '^[0-9a-f]{40}
- RETURNING p.id,p.template_job,p.interval_hours,p.approval_until,j.category,j.delivery_tool INTO changed;
- IF NOT FOUND THEN RETURN false; END IF;
- INSERT INTO sal_ops.job_events(workspace_id,job_id,event,detail)
- VALUES(w,changed.template_job,
-   CASE WHEN p_occurrences=0 THEN 'standing_authorization_revoked' ELSE 'standing_authorization_granted' END,
-   jsonb_build_object('actor',who,'schedule_id',changed.id,'category',changed.category,
-    'tool',changed.delivery_tool,'risk','bounded_read_only','interval_hours',changed.interval_hours,
-    'maximum_occurrences',p_occurrences,'expires_at',changed.approval_until,'additional_spend_cap',0));
- RETURN true;
-END $$;
+ AND j.delivery_tool='git_revision' AND j.evidence->>'source_revision' ~ '^[0-9a-f]{40}$'
  RETURNING p.id,p.template_job,p.interval_hours,p.approval_until,j.category,j.delivery_tool INTO changed;
  IF NOT FOUND THEN RETURN false; END IF;
  INSERT INTO sal_ops.job_events(workspace_id,job_id,event,detail)
