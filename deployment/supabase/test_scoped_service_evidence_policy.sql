@@ -22,6 +22,9 @@ DO $$ BEGIN
 END $$;
 RESET SESSION AUTHORIZATION;
 
+INSERT INTO sal_ops.service_rolling_budgets(workspace_id,hourly_limit,daily_limit,concurrency_limit,expires_at)
+VALUES('11111111-1111-1111-1111-111111111111',1,1,1,clock_timestamp()+interval '2 hours');
+
 SELECT sal_ops.release_service_evidence_canary('test-workspace',current_setting('sal_test.service_policy')::uuid);
 SET SESSION AUTHORIZATION sal_hourly_worker;
 SELECT set_config('sal_test.service_lease',sal_ops.claim_hosted_github_evidence('123:1','schedule')::text,true);
@@ -34,6 +37,37 @@ DO $$ BEGIN
   AND j.service_policy_id=current_setting('sal_test.service_policy')::uuid)
  THEN RAISE EXCEPTION 'service lease or audit identity missing'; END IF;
 END $$;
+
+SAVEPOINT before_rolling_budget_checks;
+DO $$
+DECLARE w uuid:='11111111-1111-1111-1111-111111111111'; proposed uuid:=gen_random_uuid();
+BEGIN
+ IF sal_ops.service_budget_available(w) OR (SELECT count(*) FROM sal_ops.service_rolling_attempts WHERE workspace_id=w)<>1
+ THEN RAISE EXCEPTION 'first admitted lease was not charged'; END IF;
+ IF has_table_privilege('sal_hourly_worker','sal_ops.service_rolling_attempts','INSERT')
+ OR has_function_privilege('sal_hourly_worker','sal_ops.service_budget_available(uuid)','EXECUTE')
+ THEN RAISE EXCEPTION 'worker can mutate or invoke budget policy'; END IF;
+ BEGIN
+  INSERT INTO sal_ops.jobs(id,workspace_id,category,request_key,evidence,delivery_tool,state,service_policy_id,attempts,lease_id,lease_until)
+  VALUES(proposed,w,'engineering','test-over-cap','{}','git_revision','running',
+   current_setting('sal_test.service_policy')::uuid,1,gen_random_uuid(),clock_timestamp()+interval '1 minute');
+  RAISE EXCEPTION 'rolling budget allowed a second simultaneous job';
+ EXCEPTION WHEN program_limit_exceeded THEN NULL; END;
+ UPDATE sal_ops.service_rolling_attempts SET claimed_at=clock_timestamp()-interval '2 hours' WHERE workspace_id=w;
+ IF sal_ops.service_budget_available(w) THEN RAISE EXCEPTION 'daily or concurrency budget ignored'; END IF;
+ UPDATE sal_ops.service_rolling_attempts SET claimed_at=clock_timestamp()-interval '25 hours' WHERE workspace_id=w;
+ IF sal_ops.service_budget_available(w) THEN RAISE EXCEPTION 'active lease omitted from concurrency check'; END IF;
+ UPDATE sal_ops.jobs SET lease_until=clock_timestamp()-interval '1 minute'
+ WHERE id=(current_setting('sal_test.service_lease')::jsonb->>'id')::uuid;
+ IF NOT sal_ops.service_budget_available(w) THEN RAISE EXCEPTION 'old usage did not roll out of budget'; END IF;
+ INSERT INTO sal_ops.jobs(id,workspace_id,category,request_key,evidence,delivery_tool,state,service_policy_id,attempts,lease_id,lease_until)
+ VALUES(proposed,w,'engineering','test-under-cap','{}','git_revision','running',
+  current_setting('sal_test.service_policy')::uuid,1,gen_random_uuid(),clock_timestamp()+interval '1 minute');
+ UPDATE sal_ops.service_rolling_budgets SET revoked_at=clock_timestamp() WHERE workspace_id=w;
+ IF sal_ops.service_budget_available(w) THEN RAISE EXCEPTION 'revoked budget admitted a job'; END IF;
+END $$;
+SET CONSTRAINTS sal_ops.service_rolling_attempts_job_fkey IMMEDIATE;
+ROLLBACK TO SAVEPOINT before_rolling_budget_checks;
 
 SAVEPOINT before_recovery;
 UPDATE sal_ops.jobs SET lease_until=clock_timestamp()-interval '1 minute'
