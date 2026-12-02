@@ -100,7 +100,7 @@ def run_one(checkout=None, *, public_github=False, operations=False, crossref=Fa
                 public_github=public_github,
             )
         body = encode_deliverable(result)
-    except ValueError:
+    except (ValueError, TimeoutExpired, OSError):
         body = ""
     job_id = UUID(job["id"])
     lease = UUID(job["lease_id"])
@@ -128,16 +128,18 @@ def main():
     source.add_argument("--model-eval", action="store_true")
     parser.add_argument("--batch", type=int, choices=range(1, 5), default=1)
     args = parser.parse_args()
+    failed = False
     try:
         for _ in range(args.batch):
             outcome = run_one(args.checkout, public_github=args.public_github, operations=args.operations,
                               crossref=args.crossref, world_bank=args.world_bank, npm=args.npm,
                               world_bank_quality=args.world_bank_quality, model_eval=args.model_eval)
-            if outcome != "stored":
+            if outcome == "idle":
                 break
+            failed |= outcome == "adapter failed"
     except (RuntimeError, TimeoutExpired, ValueError, KeyError, OSError):
         raise SystemExit("evidence worker failed") from None
-    if outcome == "adapter failed":
+    if failed:
         raise SystemExit("evidence adapter failed")
     print("evidence worker finished")
 

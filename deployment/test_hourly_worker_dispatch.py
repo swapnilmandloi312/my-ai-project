@@ -7,6 +7,9 @@ import subprocess
 import tempfile
 import textwrap
 import unittest
+from unittest.mock import patch
+
+from swapnil_ai_labs import evidence_worker
 
 
 WORKFLOW = Path(__file__).resolve().parents[1] / ".github/workflows/hourly-scoped-worker.yml"
@@ -19,6 +22,14 @@ class HourlyWorkerDispatchTest(unittest.TestCase):
                               ("model-evaluation-canary", "model-eval")):
             with self.subTest(mode=mode):
                 self.assert_one_job(mode, adapter)
+
+    def test_adapter_failure_does_not_block_the_next_job(self):
+        with patch("sys.argv", ["evidence_worker", "--operations", "--batch", "4"]), patch.object(
+            evidence_worker, "run_one", side_effect=["adapter failed", "stored", "idle"]
+        ) as run:
+            with self.assertRaisesRegex(SystemExit, "evidence adapter failed"):
+                evidence_worker.main()
+        self.assertEqual(run.call_count, 3)
 
     def assert_one_job(self, mode, adapter):
         yaml = WORKFLOW.read_text()
