@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 from subprocess import TimeoutExpired
 from uuid import UUID
 
@@ -82,7 +83,17 @@ def run_one(checkout=None, *, public_github=False, operations=False, crossref=Fa
         claim = "SELECT coalesce(sal_ops.claim_world_bank_quality_job()::text,'null');"
     if model_eval:
         claim = "SELECT coalesce(sal_ops.claim_world_bank_forecast_job()::text,'null');"
-    job = json.loads(sql(claim))
+    run_id = os.environ.get("GITHUB_RUN_ID")
+    attempt = os.environ.get("GITHUB_RUN_ATTEMPT")
+    event = os.environ.get("GITHUB_EVENT_NAME")
+    if public_github and run_id and attempt and event in {"schedule", "workflow_dispatch"}:
+        raw = sql(
+            "SELECT coalesce(sal_ops.claim_hosted_github_evidence(:'run', :'event')::text,'null');",
+            run=f"{run_id}:{attempt}", event=event,
+        )
+    else:
+        raw = sql(claim)
+    job = json.loads(raw)
     if job is None:
         return "idle"
     try:

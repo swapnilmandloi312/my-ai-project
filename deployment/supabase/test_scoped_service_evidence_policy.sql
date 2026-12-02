@@ -24,7 +24,7 @@ RESET SESSION AUTHORIZATION;
 
 SELECT sal_ops.release_service_evidence_canary('test-workspace',current_setting('sal_test.service_policy')::uuid);
 SET SESSION AUTHORIZATION sal_hourly_worker;
-SELECT set_config('sal_test.service_lease',sal_ops.claim_github_evidence_job()::text,true);
+SELECT set_config('sal_test.service_lease',sal_ops.claim_hosted_github_evidence('123:1','schedule')::text,true);
 RESET SESSION AUTHORIZATION;
 DO $$ BEGIN
  IF NOT EXISTS (
@@ -35,6 +35,17 @@ DO $$ BEGIN
  THEN RAISE EXCEPTION 'service lease or audit identity missing'; END IF;
 END $$;
 
+SAVEPOINT before_recovery;
+UPDATE sal_ops.jobs SET lease_until=clock_timestamp()-interval '1 minute'
+WHERE id=(current_setting('sal_test.service_lease')::jsonb->>'id')::uuid;
+DO $$ BEGIN
+ IF (sal_ops.collect_service_activation_health('test-workspace')->>'recovered_jobs')::int<>1
+ OR NOT EXISTS(SELECT FROM sal_ops.jobs
+  WHERE id=(current_setting('sal_test.service_lease')::jsonb->>'id')::uuid AND state='queued' AND lease_id IS NULL)
+ THEN RAISE EXCEPTION 'expired lease was not recovered'; END IF;
+END $$;
+ROLLBACK TO SAVEPOINT before_recovery;
+
 SAVEPOINT before_revocation;
 SELECT sal_ops.revoke_service_evidence('test-workspace',current_setting('sal_test.service_policy')::uuid);
 SET SESSION AUTHORIZATION sal_hourly_worker;
@@ -43,7 +54,18 @@ DO $$ DECLARE j jsonb:=current_setting('sal_test.service_lease')::jsonb; BEGIN
  THEN RAISE EXCEPTION 'revoked policy finished a job'; END IF;
 END $$;
 RESET SESSION AUTHORIZATION;
-ROLLBACK TO SAVEPOINT before_revocation;
+ROLLBACK TO SAVEPOINT before_recovery;
+UPDATE sal_ops.jobs SET lease_until=clock_timestamp()-interval '1 minute'
+WHERE id=(current_setting('sal_test.service_lease')::jsonb->>'id')::uuid;
+DO $$ BEGIN
+ IF (sal_ops.collect_service_activation_health('test-workspace')->>'recovered_jobs')::int<>1
+ OR NOT EXISTS(SELECT FROM sal_ops.jobs
+  WHERE id=(current_setting('sal_test.service_lease')::jsonb->>'id')::uuid AND state='queued' AND lease_id IS NULL)
+ THEN RAISE EXCEPTION 'expired lease was not recovered'; END IF;
+END $$;
+ROLLBACK TO SAVEPOINT before_recovery;
+
+SAVEPOINT before_revocation;
 
 SET SESSION AUTHORIZATION sal_hourly_worker;
 DO $$ DECLARE j jsonb:=current_setting('sal_test.service_lease')::jsonb; BEGIN
@@ -54,4 +76,15 @@ DO $$ DECLARE j jsonb:=current_setting('sal_test.service_lease')::jsonb; BEGIN
  IF sal_ops.claim_github_evidence_job() IS NOT NULL THEN RAISE EXCEPTION 'canary limit bypassed'; END IF;
 END $$;
 RESET SESSION AUTHORIZATION;
+DO $$ BEGIN
+ IF NOT EXISTS(SELECT FROM sal_ops.job_events WHERE event='hosted_evidence_claim'
+  AND job_id=(current_setting('sal_test.service_lease')::jsonb->>'id')::uuid
+  AND detail->>'run'='123:1' AND detail->>'event'='schedule'
+  AND detail->>'lease'=current_setting('sal_test.service_lease')::jsonb->>'lease_id')
+ THEN RAISE EXCEPTION 'hosted provenance missing'; END IF;
+ IF has_function_privilege('sal_hourly_worker','sal_ops.collect_service_activation_health(text)','EXECUTE')
+ THEN RAISE EXCEPTION 'worker can invoke supervisor'; END IF;
+ IF (sal_ops.collect_service_activation_health('test-workspace')->>'recovered_jobs')::int<>0
+ THEN RAISE EXCEPTION 'healthy completion mutated'; END IF;
+END $$;
 ROLLBACK;
