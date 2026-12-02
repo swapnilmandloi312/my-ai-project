@@ -40,7 +40,8 @@ UPDATE sal_ops.jobs SET lease_until=clock_timestamp()-interval '1 minute'
 WHERE id=(current_setting('sal_test.service_lease')::jsonb->>'id')::uuid;
 DO $$ BEGIN
  IF (sal_ops.collect_service_activation_health('test-workspace')->>'recovered_jobs')::int<>1
- OR NOT EXISTS(SELECT FROM sal_ops.jobs
+ THEN RAISE EXCEPTION 'recovery event was not recorded'; END IF;
+ IF NOT EXISTS(SELECT FROM sal_ops.jobs
   WHERE id=(current_setting('sal_test.service_lease')::jsonb->>'id')::uuid AND state='queued' AND lease_id IS NULL)
  THEN RAISE EXCEPTION 'expired lease was not recovered'; END IF;
 END $$;
@@ -59,7 +60,8 @@ UPDATE sal_ops.jobs SET lease_until=clock_timestamp()-interval '1 minute'
 WHERE id=(current_setting('sal_test.service_lease')::jsonb->>'id')::uuid;
 DO $$ BEGIN
  IF (sal_ops.collect_service_activation_health('test-workspace')->>'recovered_jobs')::int<>1
- OR NOT EXISTS(SELECT FROM sal_ops.jobs
+ THEN RAISE EXCEPTION 'recovery event was not recorded'; END IF;
+ IF NOT EXISTS(SELECT FROM sal_ops.jobs
   WHERE id=(current_setting('sal_test.service_lease')::jsonb->>'id')::uuid AND state='queued' AND lease_id IS NULL)
  THEN RAISE EXCEPTION 'expired lease was not recovered'; END IF;
 END $$;
