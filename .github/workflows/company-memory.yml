@@ -2,6 +2,8 @@ name: Private company memory
 on:
   pull_request:
     paths:
+      - 'deployment/supabase/039_customer_evidence_registry.sql'
+      - 'deployment/supabase/test_customer_evidence_registry.sql'
       - 'deployment/supabase/019_company_memory.sql'
       - 'deployment/supabase/test_company_memory.sql'
       - 'deployment/supabase/027_business_overview.sql'
@@ -46,3 +48,5 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/007_leased_evidence_jobs.sql
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/027_business_overview.sql
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_business_overview.sql
+          psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/039_customer_evidence_registry.sql
+          psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_customer_evidence_registry.sql
