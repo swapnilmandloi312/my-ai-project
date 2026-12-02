@@ -73,7 +73,8 @@ SET SESSION AUTHORIZATION sal_hourly_worker;
 DO $$ DECLARE j jsonb:=current_setting('sal_test.service_lease')::jsonb; BEGIN
  IF NOT sal_ops.finish_evidence_job((j->>'id')::uuid,(j->>'lease_id')::uuid,
    jsonb_build_object('category',j->>'category','tool',j->>'tool','kind','evidence_review',
-    'requires_review',true,'recorded_evidence',j->'evidence'))
+    'requires_review',true,'recorded_evidence',j->'evidence',
+    'source_evidence',jsonb_build_object('commit',j->'evidence'->>'source_revision')))
  THEN RAISE EXCEPTION 'authorized service completion denied'; END IF;
  IF sal_ops.claim_github_evidence_job() IS NOT NULL THEN RAISE EXCEPTION 'canary limit bypassed'; END IF;
 END $$;
@@ -88,5 +89,34 @@ DO $$ BEGIN
  THEN RAISE EXCEPTION 'worker can invoke supervisor'; END IF;
  IF (sal_ops.collect_service_activation_health('test-workspace')->>'recovered_jobs')::int<>0
  THEN RAISE EXCEPTION 'healthy completion mutated'; END IF;
+END $$;
+CREATE TABLE sal_ops.tasks (
+ workspace_id uuid NOT NULL,task_id text NOT NULL,category text NOT NULL,title text NOT NULL,
+ priority text NOT NULL,status text NOT NULL,evidence_refs jsonb NOT NULL,PRIMARY KEY(workspace_id,task_id)
+);
+DO $$ DECLARE j uuid:=(current_setting('sal_test.service_lease')::jsonb->>'id')::uuid;
+             w uuid:='11111111-1111-1111-1111-111111111111'; result jsonb;
+BEGIN
+ IF sal_ops.record_verified_scheduled_evidence('test-workspace',j,'999:1')
+ THEN RAISE EXCEPTION 'mismatched hosted run accepted'; END IF;
+ IF NOT sal_ops.record_verified_scheduled_evidence('test-workspace',j,'123:1')
+ THEN RAISE EXCEPTION 'matched hosted lease not accepted'; END IF;
+ IF sal_ops.record_verified_scheduled_evidence('test-workspace',j,'123:1')
+ THEN RAISE EXCEPTION 'duplicate receipt accepted'; END IF;
+ IF has_function_privilege('sal_hourly_worker','sal_ops.advance_production_activation(text)','EXECUTE')
+ OR has_function_privilege('sal_hourly_worker','sal_ops.record_verified_scheduled_evidence(text,uuid,text)','EXECUTE')
+ OR has_function_privilege('sal_hourly_worker','sal_ops.plan_company_work(text)','EXECUTE')
+ THEN RAISE EXCEPTION 'worker can control acceptance or rollout'; END IF;
+ result:=sal_ops.advance_production_activation('test-workspace');
+ IF result->>'status'<>'blocked' THEN RAISE EXCEPTION 'missing envelope bypassed'; END IF;
+ INSERT INTO sal_ops.activation_envelopes VALUES(w,ARRAY['engineering','quality'],clock_timestamp()+interval '1 day',100,NULL);
+ result:=sal_ops.advance_production_activation('test-workspace');
+ IF result->>'target'<>'2' OR result->>'verified'<>'0' OR result->>'grants'<>'0'
+ THEN RAISE EXCEPTION 'one cycle advanced rollout: %',result; END IF;
+ UPDATE sal_ops.jobs SET state='failed' WHERE request_key='test-dependency';
+ result:=sal_ops.plan_company_work('test-workspace');
+ IF result->>'new_tasks'<>'1' THEN RAISE EXCEPTION 'failure task missing: %',result; END IF;
+ result:=sal_ops.plan_company_work('test-workspace');
+ IF result->>'new_tasks'<>'0' THEN RAISE EXCEPTION 'duplicate task generated'; END IF;
 END $$;
 ROLLBACK;
