@@ -26,7 +26,40 @@ DO $$ BEGIN
  IF has_function_privilege('sal_hourly_worker','public.sal_set_recurring_evidence_approval(text,text,int,int)','EXECUTE')
  THEN RAISE EXCEPTION 'worker can grant approval'; END IF;
 END $$;
-UPDATE sal_ops.jobs SET state='succeeded' WHERE id=(SELECT last_job FROM sal_ops.evidence_schedules WHERE schedule_key='bounded');
+SET SESSION AUTHORIZATION sal_hourly_worker;
+SELECT set_config('sal_test.policy_lease',sal_ops.claim_github_evidence_job()::text,false);
+RESET SESSION AUTHORIZATION;
+DO $$ BEGIN
+ IF nullif(current_setting('sal_test.policy_lease',true),'') IS NULL
+ THEN RAISE EXCEPTION 'last authorized occurrence could not be claimed'; END IF;
+END $$;
+
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','aaaaaaaa-0000-0000-0000-000000000001',true);
+SELECT public.sal_set_recurring_evidence_approval('test-workspace','bounded',0,NULL);
+SELECT public.sal_set_recurring_evidence_approval('test-workspace','bounded',1,1);
+RESET ROLE;
+DO $$ BEGIN
+ IF sal_ops.evidence_policy_current('11111111-1111-1111-1111-111111111111',
+   (current_setting('sal_test.policy_lease')::jsonb->>'id')::uuid)
+ THEN RAISE EXCEPTION 'renewal revived an old occurrence'; END IF;
+END $$;
+ROLLBACK;
+
+UPDATE sal_ops.evidence_schedules SET approval_until=clock_timestamp()-interval '1 second' WHERE schedule_key='bounded';
+SET SESSION AUTHORIZATION sal_hourly_worker;
+DO $$ DECLARE j jsonb:=current_setting('sal_test.policy_lease')::jsonb; BEGIN
+ IF sal_ops.finish_evidence_job((j->>'id')::uuid,(j->>'lease_id')::uuid,NULL)
+ THEN RAISE EXCEPTION 'expired authorization accepted completion'; END IF;
+ IF sal_ops.claim_github_evidence_job() IS NOT NULL THEN RAISE EXCEPTION 'expired work was claimed'; END IF;
+END $$;
+RESET SESSION AUTHORIZATION;
+DO $$ BEGIN
+ IF NOT EXISTS(SELECT FROM sal_ops.jobs WHERE id=(current_setting('sal_test.policy_lease')::jsonb->>'id')::uuid
+   AND state='cancelled' AND lease_id IS NULL)
+ THEN RAISE EXCEPTION 'expired leased work was not retired'; END IF;
+END $$;
 UPDATE sal_ops.evidence_schedules SET next_due=clock_timestamp() WHERE schedule_key='bounded';
 SET SESSION AUTHORIZATION sal_hourly_worker;
 SELECT sal_ops.materialize_github_evidence_schedules();
