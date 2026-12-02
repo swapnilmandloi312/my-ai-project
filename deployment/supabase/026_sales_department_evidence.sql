@@ -103,7 +103,7 @@ REVOKE ALL ON FUNCTION sal_ops.sales_evidence_count(jsonb),sal_ops.sales_departm
  FROM PUBLIC,anon,authenticated,service_role,sal_job_worker,sal_hourly_worker;
 
 CREATE FUNCTION sal_ops.sales_department_evidence(p_id uuid,p_lease uuid) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE w uuid; category_name text;
 BEGIN
  SELECT id INTO STRICT w FROM sal_ops.workspaces WHERE slug=sal_ops.bound_worker_slug();
@@ -116,7 +116,7 @@ BEGIN
    AND NOT l.stopped AND NOT a.paused;
  IF NOT FOUND THEN RAISE EXCEPTION 'active sales operations lease required' USING ERRCODE='42501'; END IF;
  RETURN sal_ops.sales_department_snapshot(w,category_name);
-END $;
+END $$;
 REVOKE ALL ON FUNCTION sal_ops.sales_department_evidence(uuid,uuid)
  FROM PUBLIC,anon,authenticated,service_role,sal_job_worker,sal_hourly_worker;
 

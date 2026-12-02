@@ -2,6 +2,9 @@ name: Sales department evidence projections
 on:
   pull_request:
     paths:
+      - 'deployment/supabase/026_sales_department_evidence.sql'
+      - 'deployment/supabase/test_sales_department_evidence.sql'
+      - '.github/workflows/sales-department-evidence.yml'
       - 'deployment/supabase/019_company_memory.sql'
       - 'deployment/supabase/test_company_memory.sql'
       - 'deployment/supabase/027_business_overview.sql'
@@ -47,6 +50,5 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/019_company_memory.sql
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/026_sales_department_evidence.sql
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_sales_department_evidence.sql
-          psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/007_leased_evidence_jobs.sql
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/027_business_overview.sql
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_business_overview.sql
