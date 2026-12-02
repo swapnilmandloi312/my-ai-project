@@ -83,6 +83,13 @@ async function renderBusiness(role){
     const outreach=overview.outreach;
     const metrics=[
       ["Production evidence",overview.verified_categories+" of "+overview.registered_categories+" categories"],
+      ["Recurring evidence",Number.isSafeInteger(overview.recurring_categories)
+        ? overview.recurring_categories+" of "+overview.registered_categories+" categories · "+overview.scheduled_categories+" with a verified scheduled run"
+        : "Recurring evidence unavailable"],
+      ["Blocked work",Number.isSafeInteger(overview.blocked_tasks)?overview.blocked_tasks+" tasks":"Task status unavailable"],
+      ["Settled provider spend",Number.isSafeInteger(overview.settled_microusd)
+        ? new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:6}).format(overview.settled_microusd/1e6)
+        : "Spend ledger unavailable"],
       ["Evidence queue",overview.pending_approvals+" awaiting approval · "+overview.terminal_failures+" terminal failures"],
       ["Outreach",outreach&&Number.isSafeInteger(outreach.verified_sent_threads)
         ? outreach.verified_sent_threads+" threads verified in Gmail Sent · "+outreach.snapshot_date+" · Delivery and conversion unverified"
