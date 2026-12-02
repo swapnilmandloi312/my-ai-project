@@ -44,7 +44,8 @@ BEGIN
   JOIN sal_ops.jobs j ON j.workspace_id=t.workspace_id AND t.task_id='ceo-recovery-'||j.id
   JOIN LATERAL (
    SELECT e.id,e.detail,e.recorded_at FROM sal_ops.job_events e
-   WHERE e.workspace_id=j.workspace_id AND e.job_id=j.id AND e.event='evidence_attempt_failure'
+   WHERE e.workspace_id=j.workspace_id AND e.job_id=j.id
+    AND (e.event='evidence_attempt_failure' OR (e.event='service_recovery' AND e.detail->>'state'='failed'))
    ORDER BY e.id DESC LIMIT 1
   ) latest ON true
   WHERE t.workspace_id=w AND t.status IN ('pending','in_progress')
@@ -98,7 +99,7 @@ BEGIN
    JOIN sal_ops.job_events e ON e.workspace_id=j.workspace_id AND e.job_id=j.id AND e.event='succeeded'
    WHERE v.workspace_id=w AND j.state='succeeded' AND j.category=original.category
     AND j.delivery_tool=original.delivery_tool AND j.evidence=original.evidence
-    AND d.commit_lease IS NOT NULL AND d.stored_at>failure.recorded_at AND v.verified_at>=d.stored_at
+    AND d.commit_lease IS NOT NULL AND d.body->'recorded_evidence'=j.evidence AND d.stored_at>failure.recorded_at AND v.verified_at>=d.stored_at
     AND e.id>failure.id AND e.recorded_at>failure.recorded_at
    GROUP BY v.job_id,v.provenance,v.verified_at ORDER BY v.verified_at,v.job_id LIMIT 1
   ) recovered ON true

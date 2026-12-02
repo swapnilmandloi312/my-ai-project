@@ -23,7 +23,7 @@ BEGIN
  VALUES(w,'engineering','ceo-test-failure',owner_id,owner_id,input_data,'failed','git_revision',3)
  RETURNING id INTO failed_job;
  INSERT INTO sal_ops.job_events(workspace_id,job_id,event,detail,recorded_at)
- VALUES(w,failed_job,'evidence_attempt_failure','{"reason":"lease_expired","attempt":3}',transaction_timestamp()-interval '1 second');
+ VALUES(w,failed_job,'service_recovery','{"reason":"lease_expired","attempt":3,"state":"failed"}',transaction_timestamp()-interval '1 second');
  UPDATE sal_ops.job_limits SET stopped=false WHERE workspace_id=w;
  PERFORM sal_ops.plan_company_work('test-workspace');
  follow_up:='ceo-verify-recovery-'||failed_job;
@@ -49,7 +49,7 @@ BEGIN
  INSERT INTO sal_ops.jobs(workspace_id,category,request_key,requested_by,approved_by,evidence,state,delivery_tool,attempts)
  VALUES(w,'engineering','ceo-test-accepted',owner_id,owner_id,input_data,'succeeded','git_revision',1) RETURNING id INTO accepted_job;
  INSERT INTO sal_ops.agent_deliverables(workspace_id,job_id,category,tool,body,commit_lease)
- VALUES(w,accepted_job,'engineering','git_revision',artifact,gen_random_uuid());
+ VALUES(w,accepted_job,'engineering','git_revision',artifact||jsonb_build_object('recorded_evidence',input_data),gen_random_uuid());
  result:=sal_ops.review_company_recovery('test-workspace');
  IF (result->>'verified_recoveries')::int<>0 THEN RAISE EXCEPTION 'unverified output was accepted'; END IF;
  INSERT INTO sal_ops.verified_scheduled_evidence(workspace_id,job_id,run_id,category,verified_at)
