@@ -1,0 +1,58 @@
+persona:
+  name: Swapnil Mandloi
+  company: Swapnil AI Labs
+  role: Founder and AI Automation Engineer
+  email: swapnilmandloi7@gmail.com
+  linkedin: ""
+  tone: Plainspoken, specific and consultative
+product:
+  name: Autonomous Operations by Swapnil AI Labs
+  description: "We implement supervised AI agents and workflow automations in a company's existing systems. Our own autonomous company project has 40 registered agent profiles and demonstrates how we build approvals, evidence, retries and operational visibility. Each engagement starts with one workflow and its acceptance criteria."
+  pricing: Custom scope
+  key_benefits:
+    - Give a repetitive workflow an owner, a clear trigger and a measurable output
+    - Put approval gates and escalation paths around consequential actions
+    - Track runs, exceptions and evidence in one operations dashboard
+  objection_responses:
+    "already automated": "Where do exceptions or handoffs still need manual work?"
+    "too broad": "Start with one workflow and agree on the evidence it should produce."
+  offer:
+    primary: Design and implement one supervised workflow with agreed acceptance criteria
+    entry: A one-page workflow sketch based on a public business signal
+    goal: get_reply
+    booking_method: ask_preference
+    meeting_owner: Swapnil Mandloi
+icp:
+  industries: [B2B SaaS, Digital agency, Professional services, E-commerce, Accounting services, Managed IT]
+  company_size: 10–200 employees as an initial targeting guide
+  titles: [Founder, COO, Head of Operations, Head of Revenue Operations, Head of Customer Success, Finance Director]
+  geography: [New York City, London, Dubai, Sydney, Toronto]
+  geo_coordinates:
+    New York City: "40.7128,-74.0060,25"
+    London: "51.5074,-0.1278,25"
+    Dubai: "25.2048,55.2708,25"
+    Sydney: "-33.8688,151.2093,25"
+    Toronto: "43.6532,-79.3832,25"
+  hiring_signals: [Revenue Operations, Customer Success Operations, Sales Operations, Finance Operations, Client Onboarding]
+channels:
+  email:
+    enabled: true
+    provider: gmail
+    require_approval: true
+    send_to_risky: false
+    max_daily_sends: 5
+    link_domains: [swapnilailabs.netlify.app]
+    send_window:
+      start: "09:00"
+      end: "17:00"
+      weekdays_only: true
+      recipient_timezone: true
+  linkedin:
+    enabled: false
+brain:
+  provider: codex
+compliance:
+  do_not_contact: [sellbird.ai, culturemonkey.io, recepto.ai]
+writer:
+  email_rules: skills/swapnil-ai-labs-outreach.md
+  sequence_length: 1
