@@ -3,7 +3,7 @@
 DO $$
 DECLARE w constant uuid:='11111111-1111-1111-1111-111111111111';
  task constant text:='ceo-evidence-gap-model_eval';
- j uuid;
+ j uuid; outcome jsonb;
 BEGIN
  SELECT v.job_id INTO STRICT j FROM sal_ops.verified_scheduled_evidence v
  WHERE v.workspace_id=w AND v.category='model_eval' AND v.provenance='database_schedule';
@@ -34,8 +34,10 @@ BEGIN
  UPDATE sal_ops.tasks t SET updated_at=d.stored_at-interval '1 minute'
  FROM sal_ops.agent_deliverables d WHERE t.workspace_id=w AND t.task_id=task AND d.job_id=j;
 
- IF (sal_ops.reconcile_company_task_outputs('test-workspace')->>'completed')::int<>1
- OR NOT EXISTS(SELECT FROM sal_ops.company_task_reviews
+ outcome:=sal_ops.reconcile_company_task_outputs('test-workspace');
+ IF (outcome->>'completed')::int<>1
+ THEN RAISE EXCEPTION 'reconciler did not close the independent forecast: %',outcome; END IF;
+ IF NOT EXISTS(SELECT FROM sal_ops.company_task_reviews
   WHERE workspace_id=w AND task_id=task AND job_id=j AND summary->>'provenance'='database_schedule')
  OR NOT EXISTS(SELECT FROM sal_ops.tasks WHERE workspace_id=w AND task_id=task AND status='completed')
  THEN RAISE EXCEPTION 'independently verified forecast was not reconciled'; END IF;
