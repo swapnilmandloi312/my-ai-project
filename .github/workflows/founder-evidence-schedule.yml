@@ -40,7 +40,7 @@ jobs:
       - name: Verify public-source adapter boundaries and grants
         run: |
           cd deployment/supabase
-          for script in 011_scoped_operations_evidence.sql 013_crossref_research_evidence.sql 018_world_bank_market_evidence.sql 040_database_scheduled_evidence_fallback.sql 042_extend_fallback_to_all_git_categories.sql 049_extend_fallback_to_public_data.sql 051_defer_saturated_service_dispatch.sql test_public_scheduled_evidence.sql; do
+          for script in 011_scoped_operations_evidence.sql 013_crossref_research_evidence.sql 018_world_bank_market_evidence.sql 021_npm_competitive_evidence.sql 022_world_bank_data_quality.sql 028_world_bank_model_evaluation.sql 040_database_scheduled_evidence_fallback.sql 042_extend_fallback_to_all_git_categories.sql 049_extend_fallback_to_public_data.sql 051_defer_saturated_service_dispatch.sql test_public_scheduled_evidence.sql; do
             psql -X -v ON_ERROR_STOP=1 -f "$script"
           done
           psql -X -v ON_ERROR_STOP=1 -f test_ceo_dependency_checkpoints.sql
@@ -58,3 +58,8 @@ jobs:
           cd deployment/supabase
           psql -X -v ON_ERROR_STOP=1 -f 056_continue_partial_scheduled_evidence.sql
           psql -X -v ON_ERROR_STOP=1 -f test_continue_partial_scheduled_evidence.sql
+      - name: Verify scheduled World Bank quality and forecast evidence
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 054_scheduled_world_bank_analyses.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_scheduled_world_bank_analyses.sql
