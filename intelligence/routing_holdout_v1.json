@@ -1,0 +1,348 @@
+{
+  "dataset": "synthetic-work-intent-v1",
+  "license": "CC0-1.0",
+  "provenance": "Originally authored synthetic English task prompts; no production records.",
+  "splits": [
+    "train",
+    "calibration",
+    "holdout"
+  ],
+  "examples": [
+    {
+      "id": "finance-train-1",
+      "split": "train",
+      "prompt": "Reconcile vendor invoices against bank payments",
+      "label": "finance"
+    },
+    {
+      "id": "finance-train-2",
+      "split": "train",
+      "prompt": "Flag overdue receivables and invoice balances",
+      "label": "finance"
+    },
+    {
+      "id": "finance-train-3",
+      "split": "train",
+      "prompt": "Review expense ledger and payment reconciliation",
+      "label": "finance"
+    },
+    {
+      "id": "finance-train-4",
+      "split": "train",
+      "prompt": "Match cleared bank transfers with accounts payable",
+      "label": "finance"
+    },
+    {
+      "id": "finance-train-5",
+      "split": "train",
+      "prompt": "Compare billing statements to the general ledger",
+      "label": "finance"
+    },
+    {
+      "id": "finance-calibration-1",
+      "split": "calibration",
+      "prompt": "Reconcile receipts and expenses before close",
+      "label": "finance"
+    },
+    {
+      "id": "finance-calibration-2",
+      "split": "calibration",
+      "prompt": "Spot duplicate invoice payments in accounts payable",
+      "label": "finance"
+    },
+    {
+      "id": "finance-calibration-3",
+      "split": "calibration",
+      "prompt": "Confirm unpaid bills in the ledger",
+      "label": "finance"
+    },
+    {
+      "id": "finance-calibration-4",
+      "split": "calibration",
+      "prompt": "Summarize remittances before the monthly close",
+      "label": "finance"
+    },
+    {
+      "id": "finance-holdout-1",
+      "split": "holdout",
+      "prompt": "Check invoice payment differences for the finance team",
+      "label": "finance"
+    },
+    {
+      "id": "finance-holdout-2",
+      "split": "holdout",
+      "prompt": "Explain the difference between billed and collected revenue",
+      "label": "finance"
+    },
+    {
+      "id": "finance-holdout-3",
+      "split": "holdout",
+      "prompt": "Why do the receivables and ledger disagree?",
+      "label": "finance"
+    },
+    {
+      "id": "finance-holdout-4",
+      "split": "holdout",
+      "prompt": "Match an outstanding bill to an incoming remittance",
+      "label": "finance"
+    },
+    {
+      "id": "finance-holdout-5",
+      "split": "holdout",
+      "prompt": "Calculate the average days to settle supplier charges",
+      "label": "finance"
+    },
+    {
+      "id": "research-train-1",
+      "split": "train",
+      "prompt": "Find published papers about benchmark contamination",
+      "label": "research"
+    },
+    {
+      "id": "research-train-2",
+      "split": "train",
+      "prompt": "Compare model evaluation metrics in recent studies",
+      "label": "research"
+    },
+    {
+      "id": "research-train-3",
+      "split": "train",
+      "prompt": "Collect sources and citations for the research report",
+      "label": "research"
+    },
+    {
+      "id": "research-train-4",
+      "split": "train",
+      "prompt": "Design an experiment with an independent holdout",
+      "label": "research"
+    },
+    {
+      "id": "research-train-5",
+      "split": "train",
+      "prompt": "Review scientific literature on inference efficiency",
+      "label": "research"
+    },
+    {
+      "id": "research-calibration-1",
+      "split": "calibration",
+      "prompt": "List published work on benchmark validity",
+      "label": "research"
+    },
+    {
+      "id": "research-calibration-2",
+      "split": "calibration",
+      "prompt": "Replicate the experiment and report accuracy",
+      "label": "research"
+    },
+    {
+      "id": "research-calibration-3",
+      "split": "calibration",
+      "prompt": "Verify a citation before the literature review",
+      "label": "research"
+    },
+    {
+      "id": "research-calibration-4",
+      "split": "calibration",
+      "prompt": "Can we test whether the method improves outcomes?",
+      "label": "research"
+    },
+    {
+      "id": "research-holdout-1",
+      "split": "holdout",
+      "prompt": "Find papers about evaluation dataset leakage",
+      "label": "research"
+    },
+    {
+      "id": "research-holdout-2",
+      "split": "holdout",
+      "prompt": "Design a study to compare two forecasting methods",
+      "label": "research"
+    },
+    {
+      "id": "research-holdout-3",
+      "split": "holdout",
+      "prompt": "Report latency and accuracy for the model evaluation",
+      "label": "research"
+    },
+    {
+      "id": "research-holdout-4",
+      "split": "holdout",
+      "prompt": "Check who first documented the technique",
+      "label": "research"
+    },
+    {
+      "id": "research-holdout-5",
+      "split": "holdout",
+      "prompt": "Summarize the evidence for a testable explanation",
+      "label": "research"
+    },
+    {
+      "id": "reliability-train-1",
+      "split": "train",
+      "prompt": "Investigate failed deployment logs and schedule recovery",
+      "label": "reliability"
+    },
+    {
+      "id": "reliability-train-2",
+      "split": "train",
+      "prompt": "Triage worker retries after a database outage",
+      "label": "reliability"
+    },
+    {
+      "id": "reliability-train-3",
+      "split": "train",
+      "prompt": "Check uptime and alerts on the production scheduler",
+      "label": "reliability"
+    },
+    {
+      "id": "reliability-train-4",
+      "split": "train",
+      "prompt": "Roll back the deployment after a broken release",
+      "label": "reliability"
+    },
+    {
+      "id": "reliability-train-5",
+      "split": "train",
+      "prompt": "Review job failures and database recovery procedures",
+      "label": "reliability"
+    },
+    {
+      "id": "reliability-calibration-1",
+      "split": "calibration",
+      "prompt": "Recover a failed worker after the outage",
+      "label": "reliability"
+    },
+    {
+      "id": "reliability-calibration-2",
+      "split": "calibration",
+      "prompt": "Check logs for deployment errors",
+      "label": "reliability"
+    },
+    {
+      "id": "reliability-calibration-3",
+      "split": "calibration",
+      "prompt": "Trace the uptime alerts after the release",
+      "label": "reliability"
+    },
+    {
+      "id": "reliability-calibration-4",
+      "split": "calibration",
+      "prompt": "Why do scheduled jobs stall during recovery?",
+      "label": "reliability"
+    },
+    {
+      "id": "reliability-holdout-1",
+      "split": "holdout",
+      "prompt": "Investigate a deployment with intermittent failures",
+      "label": "reliability"
+    },
+    {
+      "id": "reliability-holdout-2",
+      "split": "holdout",
+      "prompt": "Explain why the worker retries every hour",
+      "label": "reliability"
+    },
+    {
+      "id": "reliability-holdout-3",
+      "split": "holdout",
+      "prompt": "Production alerts started after the release",
+      "label": "reliability"
+    },
+    {
+      "id": "reliability-holdout-4",
+      "split": "holdout",
+      "prompt": "Find the cause of queued jobs that never complete",
+      "label": "reliability"
+    },
+    {
+      "id": "reliability-holdout-5",
+      "split": "holdout",
+      "prompt": "Determine when the background process became unavailable",
+      "label": "reliability"
+    },
+    {
+      "id": "commercial-train-1",
+      "split": "train",
+      "prompt": "Qualify a sales lead for the prospect pipeline",
+      "label": "commercial"
+    },
+    {
+      "id": "commercial-train-2",
+      "split": "train",
+      "prompt": "Draft an outreach proposal for interested founders",
+      "label": "commercial"
+    },
+    {
+      "id": "commercial-train-3",
+      "split": "train",
+      "prompt": "Review pricing assumptions for a customer proposal",
+      "label": "commercial"
+    },
+    {
+      "id": "commercial-train-4",
+      "split": "train",
+      "prompt": "Map partner opportunities and customer acquisition",
+      "label": "commercial"
+    },
+    {
+      "id": "commercial-train-5",
+      "split": "train",
+      "prompt": "Record meetings and follow-up for qualified leads",
+      "label": "commercial"
+    },
+    {
+      "id": "commercial-calibration-1",
+      "split": "calibration",
+      "prompt": "Estimate value for a prospect proposal",
+      "label": "commercial"
+    },
+    {
+      "id": "commercial-calibration-2",
+      "split": "calibration",
+      "prompt": "Rank partner opportunities for outreach",
+      "label": "commercial"
+    },
+    {
+      "id": "commercial-calibration-3",
+      "split": "calibration",
+      "prompt": "Review the sales pipeline and upcoming meetings",
+      "label": "commercial"
+    },
+    {
+      "id": "commercial-calibration-4",
+      "split": "calibration",
+      "prompt": "Find which accounts may want a pilot",
+      "label": "commercial"
+    },
+    {
+      "id": "commercial-holdout-1",
+      "split": "holdout",
+      "prompt": "Write a commercial proposal for a logistics prospect",
+      "label": "commercial"
+    },
+    {
+      "id": "commercial-holdout-2",
+      "split": "holdout",
+      "prompt": "Qualifier: which leads match our target company profile?",
+      "label": "commercial"
+    },
+    {
+      "id": "commercial-holdout-3",
+      "split": "holdout",
+      "prompt": "Summarize sales meetings and next actions",
+      "label": "commercial"
+    },
+    {
+      "id": "commercial-holdout-4",
+      "split": "holdout",
+      "prompt": "Evaluate if a potential partner is willing to test our service",
+      "label": "commercial"
+    },
+    {
+      "id": "commercial-holdout-5",
+      "split": "holdout",
+      "prompt": "Compare customer needs across three interested businesses",
+      "label": "commercial"
+    }
+  ]
+}
