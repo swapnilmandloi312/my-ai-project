@@ -74,3 +74,9 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f 058_fair_scheduled_recovery.sql
           psql -X -v ON_ERROR_STOP=1 -f test_fair_scheduled_recovery.sql
           psql -X -v ON_ERROR_STOP=1 -f test_scheduled_world_bank_analyses.sql
+      - name: Verify adaptive dispatch backpressure under existing limits
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 060_database_evidence_dispatch_headroom.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_database_evidence_dispatch_headroom.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_scheduled_world_bank_analyses.sql
