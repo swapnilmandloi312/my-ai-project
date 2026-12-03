@@ -12,6 +12,7 @@ BEGIN
  OR NOT sal_ops.service_evidence_template_supported('market_research','world_bank_indicator',market)
  OR sal_ops.service_evidence_template_supported('product','crossref_doi',doi)
  OR sal_ops.public_evidence_url('research','crossref_doi','{"doi":"10.1093/a?x=https://example.com"}') IS NOT NULL
+ OR sal_ops.public_evidence_url('research','crossref_doi','{"doi":"10.1093/a/../b"}') IS NOT NULL
  OR sal_ops.public_evidence_url('market_research','world_bank_indicator',market||'{"end_year":2040}') IS NOT NULL
  THEN RAISE EXCEPTION 'public source scope incorrect'; END IF;
  IF sal_ops.public_evidence_url('research','crossref_doi',doi)
@@ -70,5 +71,57 @@ BEGIN
   RAISE EXCEPTION 'cross-category tool accepted';
  EXCEPTION WHEN check_violation THEN NULL;
  END;
+END $$;
+-- Minimal scheduler and HTTP fixtures exercise the complete SQL route.
+CREATE SCHEMA cron;
+CREATE TABLE cron.job(jobid bigint,jobname text,active boolean);
+CREATE TABLE cron.job_run_details(
+ jobid bigint,runid bigint,status text,job_pid integer,username name,
+ start_time timestamptz,end_time timestamptz
+);
+CREATE SCHEMA sal_github_http;
+CREATE TYPE sal_github_http.http_header AS (field text,value text);
+CREATE TYPE sal_github_http.http_request AS
+ (method text,uri text,headers sal_github_http.http_header[],content_type text,content text);
+CREATE FUNCTION sal_github_http.http_header(field text,value text)
+RETURNS sal_github_http.http_header LANGUAGE sql AS $$
+ SELECT (field,value)::sal_github_http.http_header
+$$;
+CREATE FUNCTION sal_github_http.http_set_curlopt(text,text)
+RETURNS boolean LANGUAGE sql AS $$ SELECT true $$;
+CREATE FUNCTION sal_github_http.http(r sal_github_http.http_request)
+RETURNS TABLE(status int,content text) LANGUAGE sql AS $$
+ SELECT 200,CASE r.uri
+ WHEN 'https://api.crossref.org/works/10.1093%2Fmind%2Flix.236.433'
+ THEN '{"status":"ok","message":{"DOI":"10.1093/mind/lix.236.433","title":["Computing Machinery and Intelligence"]}}'
+ WHEN 'https://api.worldbank.org/v2/country/IND/indicator/IT.NET.USER.ZS?date=2020:2022&format=json&per_page=10&source=2'
+ THEN '[{"pages":1},[{"countryiso3code":"IND","indicator":{"id":"IT.NET.USER.ZS"},"date":"2022","value":45}]]'
+ END
+$$;
+UPDATE sal_ops.jobs SET state='cancelled' WHERE request_key='fixture-service-identity';
+INSERT INTO sal_ops.activation_envelopes(workspace_id,eligible_categories,expires_at,max_total_attempts)
+VALUES('11111111-1111-1111-1111-111111111111',ARRAY['engineering','research','market_research'],
+ clock_timestamp()+interval '7 hours',100);
+UPDATE sal_ops.agent_controls SET paused=false
+WHERE workspace_id='11111111-1111-1111-1111-111111111111' AND category IN ('research','market_research');
+UPDATE sal_ops.job_limits SET stopped=false,attempt_limit=attempts_used+2
+WHERE workspace_id='11111111-1111-1111-1111-111111111111';
+INSERT INTO sal_ops.job_events(workspace_id,event,detail)
+VALUES('11111111-1111-1111-1111-111111111111','hosted_evidence_claim','{"event":"schedule"}');
+INSERT INTO cron.job VALUES(5,'swapnil-ai-labs-database-evidence-fallback',true);
+INSERT INTO cron.job_run_details VALUES(5,123,'running',pg_backend_pid(),session_user,clock_timestamp(),NULL);
+
+DO $$ BEGIN
+ IF sal_ops.run_database_evidence_fallback('test-workspace')<>2
+ THEN RAISE EXCEPTION 'fallback failed or native Git incorrectly suppressed public sources'; END IF;
+ IF sal_ops.verify_database_evidence_fallback('test-workspace')<>0
+ THEN RAISE EXCEPTION 'unfinished scheduler run accepted'; END IF;
+END $$;
+UPDATE cron.job_run_details SET status='succeeded',end_time=clock_timestamp();
+DO $$ BEGIN
+ IF sal_ops.verify_database_evidence_fallback('test-workspace')<>2
+ THEN RAISE EXCEPTION 'leased public evidence not verified'; END IF;
+ IF sal_ops.verify_database_evidence_fallback('test-workspace')<>0
+ THEN RAISE EXCEPTION 'same public run verified twice'; END IF;
 END $$;
 ROLLBACK;
