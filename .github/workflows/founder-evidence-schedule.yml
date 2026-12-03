@@ -40,7 +40,7 @@ jobs:
       - name: Verify public-source adapter boundaries and grants
         run: |
           cd deployment/supabase
-          for script in 011_scoped_operations_evidence.sql 013_crossref_research_evidence.sql 018_world_bank_market_evidence.sql 040_database_scheduled_evidence_fallback.sql 042_extend_fallback_to_all_git_categories.sql 049_extend_fallback_to_public_data.sql test_public_scheduled_evidence.sql; do
+          for script in 011_scoped_operations_evidence.sql 013_crossref_research_evidence.sql 018_world_bank_market_evidence.sql 040_database_scheduled_evidence_fallback.sql 042_extend_fallback_to_all_git_categories.sql 049_extend_fallback_to_public_data.sql 051_defer_saturated_service_dispatch.sql test_public_scheduled_evidence.sql; do
             psql -X -v ON_ERROR_STOP=1 -f "$script"
           done
           psql -X -v ON_ERROR_STOP=1 -f test_ceo_dependency_checkpoints.sql

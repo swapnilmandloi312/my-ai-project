@@ -124,4 +124,21 @@ DO $$ BEGIN
  IF sal_ops.verify_database_evidence_fallback('test-workspace')<>0
  THEN RAISE EXCEPTION 'same public run verified twice'; END IF;
 END $$;
+-- A saturated service window defers the next eligible dispatch without creating
+-- a job, consuming an attempt, or rolling back a completed result.
+INSERT INTO sal_ops.service_rolling_budgets(workspace_id,hourly_limit,daily_limit,concurrency_limit,expires_at)
+VALUES('11111111-1111-1111-1111-111111111111',2,4,1,clock_timestamp()+interval '7 hours');
+UPDATE sal_ops.job_limits SET attempt_limit=attempts_used+2 WHERE workspace_id='11111111-1111-1111-1111-111111111111';
+UPDATE sal_ops.service_evidence_policies SET remaining=1,next_due=clock_timestamp()-interval '1 minute'
+WHERE workspace_id='11111111-1111-1111-1111-111111111111';
+INSERT INTO cron.job_run_details VALUES(5,124,'running',pg_backend_pid(),session_user,clock_timestamp(),NULL);
+DO $$ DECLARE w constant uuid:='11111111-1111-1111-1111-111111111111'; before_attempts int;
+BEGIN
+ SELECT attempts_used INTO before_attempts FROM sal_ops.job_limits WHERE workspace_id=w;
+ IF sal_ops.service_budget_available(w) OR sal_ops.run_database_evidence_fallback('test-workspace')<>0
+ THEN RAISE EXCEPTION 'saturated service fallback failed to defer'; END IF;
+ IF EXISTS(SELECT FROM sal_ops.jobs WHERE workspace_id=w AND request_key LIKE 'db-cron:124:%')
+ OR NOT EXISTS(SELECT FROM sal_ops.job_limits WHERE workspace_id=w AND attempts_used=before_attempts)
+ THEN RAISE EXCEPTION 'saturation charged or queued work'; END IF;
+END $$;
 ROLLBACK;
