@@ -8,7 +8,8 @@ RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
   WHEN p_category='research' AND p_tool='crossref_doi'
    AND jsonb_typeof(p_request->'doi')='string'
    AND p_request=jsonb_build_object('doi',p_request->>'doi')
-   AND p_request->>'doi' ~* '^10[.][0-9]{4,9}/[-._0-9a-z]{1,152}$'
+   AND p_request->>'doi' ~* '^10[.][0-9]{4,9}/[-._/0-9a-z]{1,152}$'
+   AND p_request->>'doi' !~ '(^|/)[.]{1,2}(/|$)'
   THEN 'https://api.crossref.org/works/'||replace(p_request->>'doi','/','%2F')
   WHEN p_category='market_research' AND p_tool='world_bank_indicator'
    AND p_request=jsonb_build_object('country',p_request->'country','indicator',p_request->'indicator',
