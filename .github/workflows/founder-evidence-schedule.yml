@@ -86,3 +86,9 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f 062_recovery_priority_by_coverage.sql
           psql -X -v ON_ERROR_STOP=1 -f test_recovery_priority_by_coverage.sql
           psql -X -v ON_ERROR_STOP=1 -f test_scheduled_world_bank_analyses.sql
+      - name: Verify developer documentation lease and scheduled evidence
+        run: |
+          cd deployment/supabase
+          for script in 059_scheduled_npm_competitive_evidence.sql 061_developer_docs_manifest_source.sql 064_developer_docs_production_route.sql test_developer_docs_production_route.sql test_scheduled_world_bank_analyses.sql; do
+            psql -X -v ON_ERROR_STOP=1 -f "$script"
+          done

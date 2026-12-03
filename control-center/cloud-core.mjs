@@ -1,5 +1,5 @@
 export const evidenceContracts=Object.freeze({
-  ...Object.fromEntries(["architecture","automation","backend","devops","engineering","frontend","quality","technical_writing"].map(category=>[category,"source_revision"])),
+  ...Object.fromEntries(["architecture","automation","backend","developer_relations","devops","engineering","frontend","quality","technical_writing"].map(category=>[category,"source_revision"])),
   research:"doi",
   ...Object.fromEntries(["security","privacy","compliance","it_ops","observability","incident_response","integration"].map(category=>[category,"snapshot"]))
 });
