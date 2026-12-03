@@ -1,0 +1,16 @@
+{
+  "company_domain": "example.com",
+  "workflow": "customer_onboarding",
+  "signal": {
+    "url": "https://careers.example.com/openings/onboarding",
+    "kind": "hiring",
+    "observed_on": "2026-12-01",
+    "observation": "Synthetic example: an onboarding position is listed.",
+    "reviewed_first_party": true
+  },
+  "value_assumptions": {
+    "cases_per_month": 120,
+    "manual_minutes_per_case": 5,
+    "automation_share": 0.4
+  }
+}
