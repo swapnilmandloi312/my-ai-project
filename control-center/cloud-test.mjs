@@ -62,6 +62,10 @@ globalThis.fetch=async url=>{
   return {ok:true,status:200,json:async()=>result};
 };
 const source=(await readFile(new URL("./cloud.mjs",import.meta.url),"utf8"))
+  .replace(/import \{initFounderShell,[^}]+\} from "[^"]+";/,"const initFounderShell=()=>{};const founderSession=()=>{};const renderFounderSummary=()=>{};const markFounderRefreshFailed=()=>{};")
+  .replace(/import \{renderFounderApprovalRows,[^}]+\} from "[^"]+";/,"const renderFounderApprovalRows=()=>{};const updateFounderApprovalSelection=()=>{};const founderApprovalConfirmation=()=>null;const enhanceFounderSettings=()=>{};")
+  .replace(/import \{renderFounderWorkforce\} from "[^"]+";/,"const renderFounderWorkforce=()=>{};")
+  .replace(/import \{renderFounderInsights\} from "[^"]+";/,"const renderFounderInsights=()=>{};")
   .replace(/"\.\/cloud-core\.mjs[^"]*"/,JSON.stringify(new URL("./cloud-core.mjs",import.meta.url).href))
   .replace(/import config from "[^"]+";/,"const config="+JSON.stringify({...c,queueEnabled:true})+";")
   .replace(/import \{renderQueue,clearQueue\} from "[^"]+";/,
@@ -71,7 +75,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
 document.getElementById("login").submit({preventDefault(){}});
 await tick();
 assert.equal(document.getElementById("engineering-evidence").hidden,false);
-assert.match(document.getElementById("notice").textContent,/Queue unavailable/);
+assert.match(document.getElementById("notice").textContent,/agent status is unavailable/);
 role="viewer";
 document.getElementById("refresh-cloud").onclick();
 await tick();

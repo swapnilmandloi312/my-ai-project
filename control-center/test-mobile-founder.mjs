@@ -4,7 +4,7 @@ import {readFile} from "node:fs/promises";
 import {chromium,devices} from "playwright";
 
 const config={url:"https://example.supabase.co",key:"sb_publishable_fixture",queueEnabled:true};
-const allowed=new Set(["cloud.html","cloud.mjs","cloud-core.mjs","cloud-config.mjs","queue-ui.mjs","style.css"]);
+const allowed=new Set(["cloud.html","cloud.mjs","cloud-core.mjs","cloud-config.mjs","queue-ui.mjs","style.css","founder.css","founder-shell.mjs","founder-approvals.mjs","founder-workforce.mjs","founder-insights.mjs"]);
 const server=createServer(async(req,res)=>{
   const file=new URL(req.url,"http://localhost").pathname.slice(1);
   if(!allowed.has(file)){res.writeHead(404).end();return}
@@ -47,12 +47,16 @@ try{
   await page.getByLabel("Account email").fill("founder@example.test");
   await page.getByLabel("Account password").fill("fixture-only");
   await page.getByRole("button",{name:"Sign in",exact:true}).tap();
-  await page.getByText("17 of 40 categories",{exact:true}).waitFor();
+  await page.locator("#founder-metrics").getByText("17 / 40",{exact:true}).waitFor();
+  await page.getByText("Business evidence breakdown",{exact:true}).tap();
   await page.getByText(/9 threads verified in Gmail Sent/).waitFor();
   await page.getByText("2 of 40 categories · 5 with a verified scheduled run").waitFor();
   await page.getByText("3 tasks", { exact: true }).waitFor();
-  await page.getByText("$0.00", { exact: true }).waitFor();
-  await page.locator("#agent-inventory").getByText(/Verified scheduled runs: 2 · Blocked tasks: 1/).waitFor();
+  await page.locator("#founder-metrics").getByText("$0.00", { exact: true }).waitFor();
+  await page.locator('[data-founder-tab="workforce"]').tap();
+  await page.locator("#agent-inventory").getByText("Quality", {exact:true}).waitFor();
+  await page.locator('[data-founder-tab="approvals"]').tap();
+  await page.getByText("Advanced requests and exact source details",{exact:true}).tap();
   await page.getByLabel("Evidence category").selectOption("research");
   await page.getByLabel("Crossref DOI").fill("10.1093/mind/lix.236.433");
   await page.getByLabel("Crossref DOI").press("Enter");
@@ -60,11 +64,11 @@ try{
   assert.equal(requests.filter(x=>x.endsWith("sal_submit_evidence_job")).length,1);
   assert.equal(requests.filter(x=>x.endsWith("sal_approve_readonly_evidence_batch")).length,0);
   await page.getByText("Review pending read-only jobs",{exact:true}).tap();
-  const submit=page.getByRole("button",{name:"Approve selected jobs"});
+  const submit=page.locator("#approve-evidence-batch");
   assert.equal(await submit.isEnabled(),false);
   const rows=page.locator("#batch-jobs").getByRole("checkbox");
   assert.equal(await page.getByRole("checkbox",{name:/Read public World Bank/}).count(),1);
-  assert.equal(await page.getByRole("checkbox",{name:/Read-only adapter \(future_evidence\)/}).count(),1);
+  assert.equal(await page.getByRole("checkbox",{name:/Read-only review \(future_evidence\)/}).count(),1);
   for(let i=0;i<8;i++)await rows.nth(i).check();
   assert.equal(await rows.nth(8).isEnabled(),false);
   await submit.tap();

@@ -17,7 +17,18 @@ jobs:
         with:
           node-version: '22'
       - run: node control-center/test.mjs
+      - run: node control-center/cloud-test.mjs
+      - run: node --test control-center/founder-*.test.mjs control-center/test-founder-insights.mjs
+      - run: for file in control-center/*.mjs; do node --check "$file"; done
       - run: node --input-type=module --check < control-center/app.js
-      - run: npm install --no-save --ignore-scripts playwright@1.51.1
+      - run: npm install --no-save --ignore-scripts playwright@1.51.1 axe-core@4.10.3
       - run: npx playwright install chromium --with-deps
       - run: node control-center/test-mobile-founder.mjs
+      - run: node control-center/founder-browser-test.mjs founder-browser-artifacts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: founder-dashboard-responsive-screenshots
+          path: founder-browser-artifacts
+          if-no-files-found: warn
+          retention-days: 7
