@@ -1,0 +1,92 @@
+{
+  "dataset": "synthetic_finance_reconciliation_v1",
+  "scope": "artificial_demonstration_only",
+  "invoices": [
+    {
+      "id": "DEMO-INV-A",
+      "currency": "USD",
+      "amountMinor": "1000"
+    },
+    {
+      "id": "DEMO-INV-B",
+      "currency": "USD",
+      "amountMinor": "1500"
+    },
+    {
+      "id": "DEMO-INV-C",
+      "currency": "USD",
+      "amountMinor": "700"
+    },
+    {
+      "id": "DEMO-INV-D",
+      "currency": "USD",
+      "amountMinor": "800"
+    },
+    {
+      "id": "DEMO-INV-E",
+      "currency": "USD",
+      "amountMinor": "1000"
+    },
+    {
+      "id": "DEMO-INV-F",
+      "currency": "USD",
+      "amountMinor": "1000"
+    }
+  ],
+  "payments": [
+    {
+      "id": "DEMO-PAY-01",
+      "invoiceId": "DEMO-INV-A",
+      "currency": "USD",
+      "amountMinor": "1000"
+    },
+    {
+      "id": "DEMO-PAY-02",
+      "invoiceId": "DEMO-INV-B",
+      "currency": "USD",
+      "amountMinor": "500"
+    },
+    {
+      "id": "DEMO-PAY-03",
+      "invoiceId": "DEMO-INV-B",
+      "currency": "USD",
+      "amountMinor": "1000"
+    },
+    {
+      "id": "DEMO-PAY-04",
+      "invoiceId": "DEMO-INV-C",
+      "currency": "USD",
+      "amountMinor": "600"
+    },
+    {
+      "id": "DEMO-PAY-05",
+      "invoiceId": "DEMO-INV-D",
+      "currency": "USD",
+      "amountMinor": "900"
+    },
+    {
+      "id": "DEMO-PAY-06",
+      "invoiceId": "DEMO-INV-E",
+      "currency": "EUR",
+      "amountMinor": "800"
+    },
+    {
+      "id": "DEMO-PAY-07",
+      "invoiceId": "DEMO-INV-ZZ",
+      "currency": "USD",
+      "amountMinor": "250"
+    },
+    {
+      "id": "DEMO-PAY-08",
+      "invoiceId": null,
+      "currency": "USD",
+      "amountMinor": "100"
+    },
+    {
+      "id": "DEMO-PAY-09",
+      "invoiceId": "DEMO-INV-E",
+      "currency": "USD",
+      "amountMinor": "1000"
+    }
+  ]
+}
