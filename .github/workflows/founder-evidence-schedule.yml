@@ -80,3 +80,9 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f 060_database_evidence_dispatch_headroom.sql
           psql -X -v ON_ERROR_STOP=1 -f test_database_evidence_dispatch_headroom.sql
           psql -X -v ON_ERROR_STOP=1 -f test_scheduled_world_bank_analyses.sql
+      - name: Verify recovery lane uses independently verified coverage
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 062_recovery_priority_by_coverage.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_recovery_priority_by_coverage.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_scheduled_world_bank_analyses.sql
