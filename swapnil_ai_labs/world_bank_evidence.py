@@ -15,6 +15,32 @@ INDICATORS = MappingProxyType({
 })
 
 
+def _fetch_series(path):
+    for attempt in range(2):
+        connection = http.client.HTTPSConnection(HOST, timeout=8)
+        try:
+            connection.request(
+                "GET", path,
+                headers={"Accept": "application/json", "User-Agent": "Swapnil-AI-Labs-Market-Research/1.0"},
+            )
+            response = connection.getresponse()
+            if response.status in (502, 503, 504) and attempt == 0:
+                continue
+            if response.status != 200:
+                raise ValueError(f"World Bank lookup failed (HTTP {response.status})")
+            raw = response.read(MAX_BYTES + 1)
+            if len(raw) > MAX_BYTES:
+                raise ValueError("World Bank response exceeds size limit")
+            return json.loads(raw)
+        except (TimeoutError, ConnectionError):
+            if attempt:
+                raise ValueError("World Bank data request failed") from None
+        except (OSError, http.client.HTTPException, UnicodeError, json.JSONDecodeError, RecursionError):
+            raise ValueError("World Bank data request failed") from None
+        finally:
+            connection.close()
+
+
 def market_indicator(country, indicator, start_year, end_year):
     """Fetch a fixed-source series, retaining null observations and source provenance."""
     if not isinstance(country, str) or re.fullmatch(r"[A-Z]{3}", country) is None:
@@ -29,23 +55,7 @@ def market_indicator(country, indicator, start_year, end_year):
         f"/v2/country/{country}/indicator/{indicator}"
         f"?date={start_year}:{end_year}&format=json&per_page=10&source=2"
     )
-    connection = http.client.HTTPSConnection(HOST, timeout=8)
-    try:
-        connection.request(
-            "GET", path,
-            headers={"Accept": "application/json", "User-Agent": "Swapnil-AI-Labs-Market-Research/1.0"},
-        )
-        response = connection.getresponse()
-        if response.status != 200:
-            raise ValueError(f"World Bank lookup failed (HTTP {response.status})")
-        raw = response.read(MAX_BYTES + 1)
-        if len(raw) > MAX_BYTES:
-            raise ValueError("World Bank response exceeds size limit")
-        payload = json.loads(raw)
-    except (OSError, http.client.HTTPException, UnicodeError, json.JSONDecodeError, RecursionError):
-        raise ValueError("World Bank data request failed") from None
-    finally:
-        connection.close()
+    payload = _fetch_series(path)
 
     if (not isinstance(payload, list) or len(payload) != 2
             or not isinstance(payload[0], dict) or payload[0].get("pages") != 1

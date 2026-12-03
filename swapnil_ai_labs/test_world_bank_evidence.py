@@ -45,6 +45,30 @@ class WorldBankEvidenceTest(unittest.TestCase):
                 market_indicator(*args)
         https.assert_not_called()
 
+    @patch("swapnil_ai_labs.world_bank_evidence.http.client.HTTPSConnection")
+    def test_retries_only_transient_failures_and_closes_connections(self, https):
+        connection = https.return_value
+        response = connection.getresponse.return_value
+        response.status = 200
+        response.read.return_value = b'[{"pages":1},[]]'
+        connection.getresponse.side_effect = [TimeoutError(), response]
+        self.assertIsNone(market_indicator("IND", "SP.POP.TOTL", 2020, 2020)["latest_observed"])
+        self.assertEqual(https.call_count, 2)
+        self.assertEqual(connection.close.call_count, 2)
+
+        https.reset_mock()
+        connection.getresponse.side_effect = [TimeoutError(), TimeoutError()]
+        with self.assertRaisesRegex(ValueError, "data request failed"):
+            market_indicator("IND", "SP.POP.TOTL", 2020, 2020)
+        self.assertEqual(https.call_count, 2)
+
+        https.reset_mock()
+        connection.getresponse.side_effect = None
+        response.status = 404
+        with self.assertRaisesRegex(ValueError, "HTTP 404"):
+            market_indicator("IND", "SP.POP.TOTL", 2020, 2020)
+        https.assert_called_once_with(HOST, timeout=8)
+
     @patch("swapnil_ai_labs.world_bank_evidence.market_indicator")
     def test_quality_audit_distinguishes_missing_and_out_of_range_values(self, indicator):
         indicator.return_value = {
