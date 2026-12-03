@@ -101,6 +101,7 @@ async function renderBusiness(role){
       item.className="gate";title.textContent=label;detail.textContent=value;
       item.append(title,detail);root.append(item);
     }
+    return overview.production_acceptance;
   }catch(e){
     if(session===token)status.textContent="Business overview unavailable: "+e.message;
   }
@@ -113,17 +114,19 @@ async function refresh(){
   $("prepare-acceptance").hidden=$("engineering-evidence").hidden;
   $("batch-panel").hidden=$("engineering-evidence").hidden;
   $("founder-action-status").textContent=config.queueEnabled!==true?"Job submissions are disabled for this deployment.":snapshot.role!=="founder"?"Engineering submissions require founder access.":"";
-const [deliverables]=await Promise.all([renderDeliverables(),renderSchedules(),renderPendingEvidence(),renderBusiness(snapshot.role)]);
+const [deliverables,,,acceptance]=await Promise.all([renderDeliverables(),renderSchedules(),renderPendingEvidence(),renderBusiness(snapshot.role)]);
   if(config?.queueEnabled===true){
-    try{renderInventory(await renderQueue(client,token,act),deliverables)}
+    try{renderInventory(await renderQueue(client,token,act),deliverables,acceptance)}
     catch(e){clearQueue();$("agent-inventory").replaceChildren();$("inventory-status").textContent="Agent inventory unavailable.";note("Private report loaded; job queue unavailable: "+e.message)}
   }
 }
-function renderInventory(queue,deliverables){
+function renderInventory(queue,deliverables,acceptance){
   const root=$("agent-inventory");
   root.replaceChildren();
   $("inventory-status").textContent=queue.profiles.length+" profiles · "+(deliverables?.length??"unknown")+" recent stored deliverables";
+  const ledger=new Map(Array.isArray(acceptance)?acceptance.map(row=>[row.category,row]):[]);
   for(const profile of queue.profiles){
+    const receipt=ledger.get(profile.category);
     const job=queue.jobs.find(row=>row.category===profile.category);
     const evidence=deliverables?.find(row=>row.category===profile.category);
     const card=document.createElement("article"), heading=document.createElement("strong"), detail=document.createElement("span");
@@ -131,6 +134,12 @@ function renderInventory(queue,deliverables){
     heading.textContent=profile.category+" · "+(profile.paused?"Paused":"Enabled");
     detail.textContent=(job?"Latest job: "+job.state+" · "+job.id:"No recent job")+
       (evidence?" · Deliverable "+evidence.tool+" · "+evidence.job_id:deliverables?" · No recent stored deliverable":" · Deliverable index unavailable");
+    if(Number.isSafeInteger(receipt?.scheduled_receipts)){
+      detail.textContent+=" · Verified scheduled runs: "+receipt.scheduled_receipts;
+      if(Number.isSafeInteger(receipt.blocked_tasks)&&receipt.blocked_tasks>0){
+        detail.textContent+=" · Blocked tasks: "+receipt.blocked_tasks;
+      }
+    }
     card.append(heading,detail);root.append(card);
   }
 }
