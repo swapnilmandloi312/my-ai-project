@@ -3,10 +3,12 @@ BEGIN;
 DO $$
 DECLARE w constant uuid:='11111111-1111-1111-1111-111111111111';
  template constant uuid:='10101010-0000-0000-0000-000000000001';
- old_policy uuid; next_policy uuid; first_run uuid; outcome jsonb;
+ old_policy uuid; next_policy uuid; first_run uuid; second_run uuid; outcome jsonb;
 BEGIN
  IF has_function_privilege('sal_hourly_worker','sal_ops.advance_production_activation(text)','EXECUTE')
  THEN RAISE EXCEPTION 'worker may manage rollout'; END IF;
+ -- Remove receipts from earlier workflow steps inside this rollback-only test.
+ DELETE FROM sal_ops.verified_scheduled_evidence WHERE workspace_id=w;
  INSERT INTO sal_ops.agent_deliverables(workspace_id,job_id,category,tool,commit_lease,body)
  SELECT workspace_id,id,category,delivery_tool,gen_random_uuid(),
   jsonb_build_object('category',category,'tool',delivery_tool,'kind','evidence_review',
@@ -60,5 +62,20 @@ BEGIN
  UPDATE sal_ops.service_evidence_policies SET expires_at=clock_timestamp()-interval '1 second' WHERE id=next_policy;
  IF (sal_ops.advance_production_activation('test-workspace')->>'grants')::int<>0
  THEN RAISE EXCEPTION 'expired continuation without new evidence was repeated'; END IF;
+ INSERT INTO sal_ops.jobs(workspace_id,category,request_key,evidence,delivery_tool,state,service_policy_id)
+ SELECT w,category,'partial-continuation-second-run',evidence,delivery_tool,'succeeded',next_policy
+ FROM sal_ops.jobs WHERE id=template RETURNING id INTO second_run;
+ INSERT INTO sal_ops.verified_scheduled_evidence(workspace_id,job_id,category,run_id)
+ VALUES(w,second_run,'engineering','987651:1');
+ UPDATE sal_ops.service_evidence_policies SET remaining=0 WHERE id=next_policy;
+ outcome:=sal_ops.advance_production_activation('test-workspace');
+ IF outcome->>'verified'<>'1' OR outcome->>'grants'<>'0'
+ THEN RAISE EXCEPTION 'receipt was not counted or ceiling was bypassed: %',outcome; END IF;
+ UPDATE sal_ops.activation_envelopes SET max_total_attempts=11 WHERE workspace_id=w;
+ outcome:=sal_ops.advance_production_activation('test-workspace');
+ IF outcome->>'grants'<>'1' OR NOT EXISTS (
+  SELECT FROM sal_ops.service_evidence_policies WHERE workspace_id=w AND id NOT IN(old_policy,next_policy)
+    AND controller_grant AND remaining=2)
+ THEN RAISE EXCEPTION 'verified continuation did not restore normal renewal: %',outcome; END IF;
 END $$;
 ROLLBACK;
