@@ -1,5 +1,5 @@
 -- Isolated fixture for hosted provenance and the private task shape.
-ALTER TABLE sal_ops.verified_scheduled_evidence ADD COLUMN provenance text NOT NULL DEFAULT 'github_schedule';
+ALTER TABLE sal_ops.verified_scheduled_evidence ADD COLUMN IF NOT EXISTS provenance text NOT NULL DEFAULT 'github_schedule';
 CREATE TABLE sal_ops.tasks (
  workspace_id uuid NOT NULL,task_id text NOT NULL,category text NOT NULL,title text NOT NULL,
  priority text NOT NULL,status text NOT NULL,evidence_refs jsonb NOT NULL,
