@@ -48,3 +48,8 @@ jobs:
         run: |
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/053_verified_company_memory.sql
           psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_verified_company_memory.sql
+      - name: Verify administrator-only renewal and rolling weekly limits
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 052_bounded_authorization_renewal.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_bounded_authorization_renewal.sql
