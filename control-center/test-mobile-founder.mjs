@@ -78,6 +78,23 @@ try{
   assert.equal(new Set(submitted.slice(1).map(job=>job.p_category)).size,14);
   assert.equal(submitted.slice(1).filter(job=>job.p_key.endsWith(":production-acceptance")).length,7);
   assert.equal(requests.filter(x=>x.endsWith("sal_approve_readonly_evidence_batch")).length,1);
+  assert.equal(submitted.some(job=>job.p_category==="developer_relations"),false);
+  await page.waitForFunction(()=>!document.getElementById("signout").disabled);
+  const docsRevision="b".repeat(40);
+  await page.getByLabel("Evidence category").selectOption("developer_relations");
+  const docsInput=page.getByLabel("Full GitHub commit SHA");
+  await docsInput.fill(docsRevision);
+  await Promise.all([
+    page.waitForResponse(response=>response.url().endsWith("sal_submit_evidence_job")&&response.ok()),
+    docsInput.press("Enter")
+  ]);
+  await page.waitForFunction(()=>!document.getElementById("signout").disabled);
+  assert.deepEqual(submitted.at(-1), {
+    p_slug:"swapnil-ai-labs",
+    p_category:"developer_relations",
+    p_key:"developer_relations:"+docsRevision,
+    p_refs:{source_revision:docsRevision}
+  });
   await page.reload();
   await page.getByText("Private session restored.").waitFor();
   assert.equal(requests.filter(x=>x==="/auth/v1/token").length,1);

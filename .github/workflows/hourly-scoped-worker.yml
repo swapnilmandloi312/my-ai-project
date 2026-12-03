@@ -21,6 +21,7 @@ on:
           - npm-canary
           - data-engineering-canary
           - model-evaluation-canary
+          - developer-docs-canary
         default: synthetic
 permissions:
   contents: read
@@ -31,7 +32,7 @@ jobs:
   worker:
     if: >-
       github.ref == 'refs/heads/main' &&
-      ((github.event_name == 'workflow_dispatch' && (inputs.mode == 'evidence-canary' || inputs.mode == 'operations-canary' || inputs.mode == 'research-canary' || inputs.mode == 'market-canary' || inputs.mode == 'npm-canary' || inputs.mode == 'data-engineering-canary' || inputs.mode == 'model-evaluation-canary')) ||
+      ((github.event_name == 'workflow_dispatch' && (inputs.mode == 'evidence-canary' || inputs.mode == 'operations-canary' || inputs.mode == 'research-canary' || inputs.mode == 'market-canary' || inputs.mode == 'npm-canary' || inputs.mode == 'data-engineering-canary' || inputs.mode == 'model-evaluation-canary' || inputs.mode == 'developer-docs-canary')) ||
        vars.SWAPNIL_WORKER_ENABLED == 'true' ||
        (github.event_name == 'schedule' && (vars.SWAPNIL_EVIDENCE_HOURLY == 'true' || vars.SWAPNIL_OPERATIONS_HOURLY == 'true')))
     runs-on: ubuntu-24.04
@@ -89,6 +90,8 @@ jobs:
             env -u SAL_GITHUB_READ_TOKEN python3 -m swapnil_ai_labs.evidence_worker --world-bank-quality --batch 1
           elif [[ "$REQUESTED_MODE" == model-evaluation-canary ]]; then
             env -u SAL_GITHUB_READ_TOKEN python3 -m swapnil_ai_labs.evidence_worker --model-eval --batch 1
+          elif [[ "$REQUESTED_MODE" == developer-docs-canary ]]; then
+            env -u SAL_GITHUB_READ_TOKEN python3 -m swapnil_ai_labs.evidence_worker --developer-docs --batch 1
           elif [[ "$EVENT_NAME" == schedule && ( "$EVIDENCE_HOURLY" == true || "$OPERATIONS_HOURLY" == true ) ]]; then
             batch=4
             if [[ "$EVIDENCE_HOURLY" == true && "$OPERATIONS_HOURLY" == true ]]; then

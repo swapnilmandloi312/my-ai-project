@@ -35,6 +35,16 @@ const evidenceApi=cloudClient(c,async(u,o)=>{
 await assert.rejects(()=>evidenceApi.submitEngineeringEvidence("",revision),/Sign in/);
 await assert.rejects(()=>evidenceApi.submitEngineeringEvidence(token,"main"),/commit SHA/);
 assert.equal(await evidenceApi.submitEngineeringEvidence(token,revision),jobId);
+const docsApi=cloudClient(c,async(u,o)=>{
+  assert.equal(u,c.url+"/rest/v1/rpc/sal_submit_evidence_job");
+  assert.equal(o.headers.Authorization,"Bearer fixture");
+  assert.deepEqual(JSON.parse(o.body),{p_slug:"swapnil-ai-labs",p_category:"developer_relations",
+    p_key:"developer_relations:"+revision,p_refs:{source_revision:revision}});
+  return {ok:true,status:200,json:async()=>jobId};
+});
+await assert.rejects(()=>docsApi.submitEvidence(token,"developer_relations","main"),/commit SHA/);
+assert.equal(await docsApi.submitEvidence(token,"developer_relations",revision),jobId);
+
 
 const {readFile}=await import("node:fs/promises");
 const elements=new Map();

@@ -14,10 +14,16 @@ from swapnil_ai_labs.npm_competitive_evidence import package_comparison
 from swapnil_ai_labs.world_bank_evidence import indicator_quality, market_indicator
 
 
-def operations_deliverable(job):
+def leased_deliverable(job):
     job_id = UUID(job["id"])
     lease = UUID(job["lease_id"])
-    measured = json.loads(sql(f"SELECT sal_ops.operations_evidence('{job_id}','{lease}')::text;"))
+    source = {
+        "workspace_operations": "operations_evidence",
+        "developer_docs_manifest": "leased_developer_docs_manifest",
+    }[job["tool"]]
+    measured = json.loads(sql(f"SELECT coalesce(sal_ops.{source}('{job_id}','{lease}')::text,'null');"))
+    if not isinstance(measured, dict):
+        raise ValueError("leased source unavailable")
     return {
         "category": job["category"], "tool": job["tool"], "kind": "evidence_review",
         "recorded_evidence": job["evidence"], "requires_review": True,
@@ -66,7 +72,7 @@ def npm_deliverable(job):
 
 
 def run_one(checkout=None, *, public_github=False, operations=False, crossref=False, world_bank=False, npm=False,
-            world_bank_quality=False, model_eval=False):
+            world_bank_quality=False, model_eval=False, developer_docs=False):
     claim = (
         "SELECT coalesce(sal_ops.claim_github_evidence_job()::text,'null');"
         if public_github else "SELECT coalesce(sal_ops.claim_evidence_job()::text,'null');"
@@ -83,6 +89,8 @@ def run_one(checkout=None, *, public_github=False, operations=False, crossref=Fa
         claim = "SELECT coalesce(sal_ops.claim_world_bank_quality_job()::text,'null');"
     if model_eval:
         claim = "SELECT coalesce(sal_ops.claim_world_bank_forecast_job()::text,'null');"
+    if developer_docs:
+        claim = "SELECT coalesce(sal_ops.claim_developer_docs_job()::text,'null');"
     run_id = os.environ.get("GITHUB_RUN_ID")
     attempt = os.environ.get("GITHUB_RUN_ATTEMPT")
     event = os.environ.get("GITHUB_EVENT_NAME")
@@ -97,8 +105,8 @@ def run_one(checkout=None, *, public_github=False, operations=False, crossref=Fa
     if job is None:
         return "idle"
     try:
-        if job["tool"] == "workspace_operations":
-            result = operations_deliverable(job)
+        if job["tool"] in {"workspace_operations", "developer_docs_manifest"}:
+            result = leased_deliverable(job)
         elif job["tool"] == "crossref_doi":
             result = crossref_deliverable(job)
         elif job["tool"] in {"world_bank_indicator", "world_bank_quality", "world_bank_forecast"}:
@@ -137,6 +145,7 @@ def main():
     source.add_argument("--world-bank-quality", action="store_true")
     source.add_argument("--npm", action="store_true")
     source.add_argument("--model-eval", action="store_true")
+    source.add_argument("--developer-docs", action="store_true")
     parser.add_argument("--batch", type=int, choices=range(1, 5), default=1)
     args = parser.parse_args()
     failed = False
@@ -144,7 +153,8 @@ def main():
         for _ in range(args.batch):
             outcome = run_one(args.checkout, public_github=args.public_github, operations=args.operations,
                               crossref=args.crossref, world_bank=args.world_bank, npm=args.npm,
-                              world_bank_quality=args.world_bank_quality, model_eval=args.model_eval)
+                              world_bank_quality=args.world_bank_quality, model_eval=args.model_eval,
+                              developer_docs=args.developer_docs)
             if outcome == "idle":
                 break
             failed |= outcome == "adapter failed"
