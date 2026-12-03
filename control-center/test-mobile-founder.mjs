@@ -4,17 +4,17 @@ import {readFile} from "node:fs/promises";
 import {chromium,devices} from "playwright";
 
 const config={url:"https://example.supabase.co",key:"sb_publishable_fixture",queueEnabled:true};
-const allowed=new Set(["cloud.html","cloud.mjs","cloud-core.mjs","cloud-config.mjs","queue-ui.mjs","style.css","founder.css","founder-shell.mjs","founder-approvals.mjs","founder-workforce.mjs","founder-insights.mjs"]);
+const allowed=new Set(["cloud.html","cloud.mjs","cloud-core.mjs","cloud-config.mjs","queue-ui.mjs","style.css","founder.css","founder-shell.mjs","founder-approvals.mjs","founder-workforce.mjs","founder-insights.mjs","founder-inter.woff2"]);
 const server=createServer(async(req,res)=>{
   const file=new URL(req.url,"http://localhost").pathname.slice(1);
   if(!allowed.has(file)){res.writeHead(404).end();return}
   const contents=file==="cloud-config.mjs"?"export default "+JSON.stringify(config):
     await readFile(new URL("./"+file,import.meta.url));
-  res.writeHead(200,{"Content-Type":file.endsWith(".mjs")?"text/javascript":file.endsWith(".css")?"text/css":"text/html"});
+  res.writeHead(200,{"Content-Type":file.endsWith(".mjs")?"text/javascript":file.endsWith(".css")?"text/css":file.endsWith(".woff2")?"font/woff2":"text/html"});
   res.end(contents);
 });
 await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
-const browser=await chromium.launch();
+const browser=await chromium.launch(process.env.CHROMIUM_EXECUTABLE_PATH ? {executablePath:process.env.CHROMIUM_EXECUTABLE_PATH} : {});
 try{
   const page=await browser.newPage({...devices["Pixel 7"]});
   const accessToken="fixture."+Buffer.from(JSON.stringify({exp:Math.floor(Date.now()/1000)+1800})).toString("base64url")+".fixture";
@@ -72,6 +72,7 @@ try{
   for(let i=0;i<8;i++)await rows.nth(i).check();
   assert.equal(await rows.nth(8).isEnabled(),false);
   await submit.tap();
+  await page.getByRole("button",{name:"Confirm approval",exact:true}).tap();
   await page.locator("#batch-status").getByText("8 jobs approved and queued.").waitFor();
   assert.deepEqual(approved,ids.slice(0,8));
   assert.equal(await rows.count(),1);

@@ -62,7 +62,7 @@ globalThis.fetch=async url=>{
   return {ok:true,status:200,json:async()=>result};
 };
 const source=(await readFile(new URL("./cloud.mjs",import.meta.url),"utf8"))
-  .replace(/import \{initFounderShell,[^}]+\} from "[^"]+";/,"const initFounderShell=()=>{};const founderSession=()=>{};const renderFounderSummary=()=>{};const markFounderRefreshFailed=()=>{};")
+  .replace(/import \{initFounderShell,[^}]+\} from "[^"]+";/,"const initFounderShell=()=>{};const founderSession=()=>{};const renderFounderSummary=()=>{};const markFounderRefreshFailed=()=>{};const renderFounderActivity=()=>{};const confirmFounderApproval=async()=>false;")
   .replace(/import \{renderFounderApprovalRows,[^}]+\} from "[^"]+";/,"const renderFounderApprovalRows=()=>{};const updateFounderApprovalSelection=()=>{};const founderApprovalConfirmation=()=>null;const enhanceFounderSettings=()=>{};")
   .replace(/import \{renderFounderWorkforce\} from "[^"]+";/,"const renderFounderWorkforce=()=>{};")
   .replace(/import \{renderFounderInsights\} from "[^"]+";/,"const renderFounderInsights=()=>{};")

@@ -1,4 +1,4 @@
-import {initFounderShell,founderSession,renderFounderSummary,markFounderRefreshFailed} from "./founder-shell.mjs";
+import {initFounderShell,founderSession,renderFounderSummary,markFounderRefreshFailed,renderFounderActivity,confirmFounderApproval} from "./founder-shell.mjs";
 import {renderFounderApprovalRows,updateFounderApprovalSelection,founderApprovalConfirmation,enhanceFounderSettings} from "./founder-approvals.mjs";
 import {renderFounderWorkforce} from "./founder-workforce.mjs";
 import {renderFounderInsights} from "./founder-insights.mjs";
@@ -140,6 +140,7 @@ async function refresh(){
   $("inventory-status").textContent=Array.isArray(queue?.profiles)?queue.profiles.length+" registered profiles.":"Live profile controls are unavailable.";
   renderFounderInsights($("founder-insights"),{snapshot,overview,tasks:snapshot.tasks,reports:snapshot.reports,deliverables,schedules});
   renderFounderSummary({snapshot,queue,overview});
+  renderFounderActivity({queue,deliverables,reports:snapshot.reports});
 }
 function selectedEvidence(){
   return [...$("batch-jobs").querySelectorAll("input:checked")];
@@ -161,14 +162,15 @@ async function renderPendingEvidence(){
     if(session===token)status.textContent="Pending approvals unavailable: "+e.message;
   }
 }
-$("evidence-batch").onsubmit=e=>{
+$("evidence-batch").onsubmit=async e=>{
   e.preventDefault();
-  if(e.target!==$("evidence-batch")||$("batch-panel").hidden||!$("batch-panel").open||
+  if(busy||!token||e.target!==$("evidence-batch")||$("batch-panel").hidden||!$("batch-panel").open||
     (e.submitter&&e.submitter.id!=="approve-evidence-batch"))return;
   const ids=selectedEvidence().map(input=>input.value);
   if(!ids.length||ids.length>8)return;
   const confirmation=founderApprovalConfirmation($("batch-jobs"));
-  if(!confirmation||!confirm(confirmation))return;
+  const approvalSession=token;
+  if(!confirmation||!await confirmFounderApproval(confirmation)||approvalSession!==token)return;
   act(async()=>{
     const session=token;
     await client.approveEvidenceBatch(session,ids);

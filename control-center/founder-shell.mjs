@@ -38,8 +38,11 @@ export function initFounderShell(){
 export function founderSession(available){
  document.body.classList.toggle("is-authenticated",available);
  if(!available){
+   const dialog=$("founder-approval-dialog");if(dialog.open)dialog.close("cancel");
    navigate("overview",false);
    $("founder-insights").replaceChildren();
+   $("founder-activity").replaceChildren();
+   $("activity-filter").oninput=null;$("activity-filter").value="";
    $("founder-metrics").replaceChildren(...Array.from({length:4},()=>n("div",undefined,"loading-card")));
    write("founder-headline","Loading company status…");
    write("founder-headline-note","Checking the latest accessible evidence.");
@@ -77,7 +80,13 @@ export function renderFounderSummary({overview,queue,snapshot}){
   ["Completed tasks",Array.isArray(snapshot?.tasks)?showCount(snapshot.tasks.filter(t=>t.status==="completed").length):"Unavailable","Visible in the latest task list"],
   ["Blocked tasks",showCount(overview?.blocked_tasks),"Work waiting on a dependency"]
  ];
- $("founder-metrics").replaceChildren(...row.map(([label,value,hint])=>{const el=n("article",undefined,"founder-metric");el.append(n("strong",label),n("p",value,"metric-value"),n("p",hint));return el}));
+ $("founder-metrics").replaceChildren(...row.map(([label,value,hint])=>{const el=n("article",undefined,"founder-metric");el.append(n("strong",label),n("p",value,"metric-value"),n("p",hint));
+   if(label==="Recurring agents"&&liveLedger&&registered>0){
+     const progress=n("progress");progress.max=registered;progress.value=standing;
+     progress.setAttribute("aria-label","Agents with independently verified recurring work");
+     el.append(progress);
+   }
+   return el}));
  write("founder-refresh",(overview&&queue?"Updated ":"Partial refresh ")+new Intl.DateTimeFormat(undefined,{hour:"numeric",minute:"2-digit",timeZoneName:"short"}).format(new Date()));
 }
 export function markFounderRefreshFailed(){
@@ -87,4 +96,51 @@ export function markFounderRefreshFailed(){
  $("founder-health").dataset.tone="warning";
  write("founder-headline","Showing the last successful refresh");
  write("founder-headline-note","Live status could not be confirmed. Try refreshing the workspace.");
+}
+
+const eventLabels=Object.freeze({
+  pending:"Evidence requested",queued:"Job queued",batch_approval:"Read-only approval recorded",
+  database_scheduled_claim:"Scheduled job started",hosted_evidence_claim:"Hosted evidence job started",
+  succeeded:"Job completed",evidence_attempt_failure:"Job attempt failed",
+  activation_controller_grant:"Bounded schedule authorized",service_authorization_renewed:"Authorization renewed",
+  service_scope_enrolled:"Administrator scope recorded",cancelled:"Job cancelled"
+});
+export function renderFounderActivity({queue,deliverables,reports}){
+ const input=$("activity-filter"), root=$("founder-activity");
+ const jobNames=new Map((queue?.jobs??[]).map(row=>[row.id,String(row.category??"").replaceAll("_"," ")]));
+ const events=(queue?.events??[]).flatMap(row=>Object.hasOwn(eventLabels,row.event)?[{label:eventLabels[row.event],agent:jobNames.get(row.job_id),at:row.recorded_at,ref:row.job_id,source:"Execution audit"}]:[]);
+ const artifacts=(deliverables??[]).map(row=>({label:"Evidence stored",agent:row.category?.replaceAll("_"," "),at:row.stored_at,ref:row.job_id,source:"Deliverable index"}));
+ const outcomes=(reports??[]).map(row=>({label:"Operations report",agent:row.category?.replaceAll("_"," "),at:row.completed_at??row.observed_at,ref:row.run_id,source:row.source}));
+ const dated=[...events,...artifacts,...outcomes].filter(row=>typeof row.at==="string"&&Number.isFinite(Date.parse(row.at))).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)).slice(0,50);
+ const draw=()=>{
+  const q=input.value.trim().toLowerCase();
+  const matching=dated.filter(row=>[row.label,row.agent,row.source].join(" ").toLowerCase().includes(q));
+  root.replaceChildren(...matching.map(row=>{
+    const entry=n("details",undefined,"founder-activity-row");
+    const heading=n("summary");heading.append(n("strong",row.label+(row.agent?" · "+row.agent:"")),n("time",new Date(row.at).toLocaleString()));heading.querySelector("time").dateTime=row.at;
+    entry.append(heading,n("p","Source: "+(row.source??"Unavailable")));
+    if(typeof row.ref==="string")entry.append(n("code",row.ref));
+    return entry;
+  }));
+  if(!matching.length)root.append(n("p",dated.length?"No entries match your search.":"No recent activity is available from the signed-in sources."));
+ };
+ input.oninput=draw;draw();
+}
+
+export function confirmFounderApproval(message){
+ const dialog=$("founder-approval-dialog");
+ if(typeof dialog.showModal!=="function")return Promise.resolve(window.confirm(message));
+ if(dialog.open)return Promise.resolve(false);
+ $("founder-confirm-copy").textContent=message;
+ dialog.returnValue="cancel";
+ return new Promise(resolve=>{
+   $("founder-cancel-approval").onclick=()=>dialog.close("cancel");
+   $("founder-confirm-approval").onclick=()=>dialog.close("confirmed");
+   dialog.addEventListener("close",()=>{
+     $("founder-confirm-copy").textContent="";
+     resolve(dialog.returnValue==="confirmed");
+   },{once:true});
+   dialog.showModal();
+   $("founder-cancel-approval").focus();
+ });
 }

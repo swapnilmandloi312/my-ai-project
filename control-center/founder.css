@@ -1,3 +1,4 @@
+@font-face{font-family:Inter;src:url("./founder-inter.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
 /* Founder Command Center: scoped tokens; the public monitor keeps its original style. */
 .founder-app {
  color-scheme:dark;--bg:#101115;--surface:#17191f;--surface-2:#1d2028;--line:#30333f;--ink:#f1f2f7;--muted:#afb3c4;--accent:#c5b5ff;--accent-bg:#2d2442;--green:#91e5b9;--amber:#ffce85;--danger:#ffb0b9;--focus:#b69bff;
@@ -113,3 +114,19 @@
 .insight-nav a{display:flex;align-items:center;min-height:44px;padding:.35rem .75rem;border:1px solid var(--line);border-radius:8px;text-decoration:none}
 .founder-insight{scroll-margin-top:6rem}
 .founder-app [role=status]:empty{display:none}
+#founder-health{flex:none;white-space:nowrap}
+.founder-metric progress{display:block;width:100%;height:.35rem;margin-top:.65rem;accent-color:var(--focus)}
+.founder-activity-row{border-bottom:1px solid var(--line)}
+.founder-activity-row summary strong{margin-right:.6rem}
+.founder-activity-row time{color:var(--muted);font-size:.78rem}
+#activity-filter{margin:.25rem 0 .6rem}
+#founder-approval-dialog{max-width:min(92vw,36rem);max-height:88dvh;padding:0;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:16px}
+#founder-approval-dialog::backdrop{background:#161322b8}
+.founder-dialog-body{display:grid;gap:.8rem;padding:clamp(1rem,4vw,1.75rem)}
+#founder-confirm-copy{white-space:pre-line;overflow-wrap:anywhere;color:var(--ink)}
+.founder-dialog-actions{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:flex-end}
+@media(max-width:767px){
+ #founder-approval-dialog{inset:0;margin:0;width:100vw;max-width:none;height:100dvh;max-height:none;border-radius:0;border:0}
+ .founder-dialog-actions{justify-content:stretch}
+ .founder-dialog-actions button{flex:1}
+}

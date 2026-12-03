@@ -14,8 +14,8 @@ const at = new Date("2026-12-03T19:22:00Z");
 const accessToken = "fixture." + Buffer.from(JSON.stringify({
   exp:Math.floor(at.valueOf()/1000)+1800,
 })).toString("base64url") + ".fixture";
-const mime = {".mjs":"text/javascript", ".js":"text/javascript", ".css":"text/css", ".html":"text/html", ".svg":"image/svg+xml"};
-const allowed = /^[a-z0-9-]+\.(?:m?js|css|html|svg)$/;
+const mime = {".mjs":"text/javascript", ".js":"text/javascript", ".css":"text/css", ".html":"text/html", ".svg":"image/svg+xml", ".woff2":"font/woff2"};
+const allowed = /^[a-z0-9-]+\.(?:m?js|css|html|svg|woff2)$/;
 const uuid = n => "00000000-0000-4000-8000-" + String(n).padStart(12,"0");
 const ids = Array.from({length:9},(_,i)=>uuid(i+1));
 const recurringNames = ["engineering","quality","architecture","automation","backend","devops","frontend","technical_writing","research","market_research"];
@@ -151,8 +151,8 @@ async function withFixture(width, role, run) {
         const marker=document.createElement("div");
         marker.dataset.browserFixtureMarker="true";
         marker.textContent="DESIGN PREVIEW · SYNTHETIC TEST DATA · NO LIVE ACTIONS";
-        marker.style.cssText="position:fixed;bottom:0;left:0;right:0;z-index:2147483647;padding:7px 9px;background:#fff4c8;color:#211601;font:700 11px/1.2 system-ui;text-align:center;pointer-events:none;";
-        document.body.append(marker);
+        marker.style.cssText="display:block;padding:7px 9px;background:#fff4c8;color:#211601;font:700 11px/1.2 system-ui;text-align:center;pointer-events:none;";
+        document.body.prepend(marker);
       });
     };
     const signIn = async ()=>{
@@ -258,7 +258,7 @@ try {
     assert.deepEqual(rpc("sal_submit_evidence_job")[0].body.p_refs,{doi:"10.1093/mind/lix.236.433"});
     assert.equal(rpc("sal_approve_readonly_evidence_batch").length,0,"request is not approval");
     const panel=await showControl(page,"batch-panel");
-    if (!(await panel.evaluate(el=>el.open))) await panel.locator("summary").click();
+    if (!(await panel.evaluate(el=>el.open))) await panel.locator(":scope > summary").click();
     const approve=panel.locator("#approve-evidence-batch");
     const checks=panel.locator("#batch-jobs input[type=checkbox]");
     await checks.nth(8).waitFor({state:"visible"});
@@ -268,12 +268,20 @@ try {
     await markFixture();
     await noHorizontalOverflow(page,390,"approval screen");
     await capture(page,"founder-approvals-390");
-    await approve.click(); // dismiss the first confirmation
-    assert.equal(dialogs.length,1);
-    assert.equal(rpc("sal_approve_readonly_evidence_batch").length,0,"dismissal did not approve");
-    allowConfirm();
     await approve.click();
-    await page.waitForFunction(()=>document.getElementById("signout").disabled===false);
+    const modal=page.getByRole("dialog",{name:"Confirm these requests"});
+    await modal.waitFor({state:"visible"});
+    await noHorizontalOverflow(page,390,"approval confirmation");
+    await modal.evaluate(node=>{
+      const marker=document.querySelector("[data-browser-fixture-marker]");
+      if(marker)node.prepend(marker.cloneNode(true));
+    });
+    await capture(page,"founder-confirmation-390");
+    await modal.getByRole("button",{name:"Go back"}).click();
+    assert.equal(rpc("sal_approve_readonly_evidence_batch").length,0,"dismissal did not approve");
+    await approve.click();
+    await modal.getByRole("button",{name:"Confirm approval",exact:true}).click();
+    await page.locator("#batch-status").getByText("8 jobs approved and queued.").waitFor();
     assert.deepEqual(rpc("sal_approve_readonly_evidence_batch").map(r=>r.body.p_jobs),[ids.slice(0,8)]);
     await page.reload();
     await page.locator("#workspace").waitFor({state:"visible"});
