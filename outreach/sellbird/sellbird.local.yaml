@@ -39,6 +39,7 @@ channels:
     enabled: true
     provider: gmail
     require_approval: true
+    follow_ups: false
     send_to_risky: false
     max_daily_sends: 5
     link_domains: [swapnilailabs.netlify.app]
@@ -56,3 +57,4 @@ compliance:
 writer:
   email_rules: skills/swapnil-ai-labs-outreach.md
   sequence_length: 1
+  require_tip: true
