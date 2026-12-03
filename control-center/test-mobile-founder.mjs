@@ -33,9 +33,9 @@ try{
     }
     const body={
       "/auth/v1/token":{access_token:accessToken},
-      "/rest/v1/rpc/sal_business_overview":{verified_categories:17,recurring_categories:2,scheduled_categories:5,blocked_tasks:3,settled_microusd:0,registered_categories:40,pending_approvals:3,terminal_failures:0,outreach:{verified_sent_threads:9,snapshot_date:"2026-11-28"},revenue:null},
+      "/rest/v1/rpc/sal_business_overview":{verified_categories:17,recurring_categories:2,scheduled_categories:5,blocked_tasks:3,settled_microusd:0,production_acceptance:[{category:"quality",scheduled_receipts:2,blocked_tasks:1}],registered_categories:40,pending_approvals:3,terminal_failures:0,outreach:{verified_sent_threads:9,snapshot_date:"2026-11-28"},revenue:null},
       "/rest/v1/rpc/sal_workspace_snapshot":{workspace:"Test",role:"founder",tasks:[],reports:[]},
-      "/rest/v1/rpc/sal_job_command":{role:"founder",limits:{stopped:true},profiles:[],jobs:[],events:[]},
+      "/rest/v1/rpc/sal_job_command":{role:"founder",limits:{stopped:true},profiles:[{category:"quality",paused:false}],jobs:[],events:[]},
       "/rest/v1/rpc/sal_pending_evidence_approvals":pending.map(id=>({id,category:"research",delivery_tool:id===ids[0]?"world_bank_indicator":id===ids[1]?"future_evidence":"crossref_doi",scope:"Sample scope"})),
       "/rest/v1/rpc/sal_approve_readonly_evidence_batch":approved,
       "/rest/v1/rpc/sal_submit_evidence_job":"00000000-0000-4000-8000-000000000001",
@@ -52,6 +52,7 @@ try{
   await page.getByText("2 of 40 categories · 5 with a verified scheduled run").waitFor();
   await page.getByText("3 tasks", { exact: true }).waitFor();
   await page.getByText("$0.00", { exact: true }).waitFor();
+  await page.locator("#agent-inventory").getByText(/Verified scheduled runs: 2 · Blocked tasks: 1/).waitFor();
   await page.getByLabel("Evidence category").selectOption("research");
   await page.getByLabel("Crossref DOI").fill("10.1093/mind/lix.236.433");
   await page.getByLabel("Crossref DOI").press("Enter");
