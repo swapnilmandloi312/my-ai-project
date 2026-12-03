@@ -47,7 +47,7 @@ test("render uses original immutable IDs and plain text scope and never preselec
   assert.equal(founderApprovalConfirmation(root), null);
 });
 
-test("eight-selection cap, accessible count and exact confirmation IDs", () => {
+test("eight-selection cap, accessible count and distinct confirmation labels", () => {
   const {root, button, summary} = fixture();
   renderFounderApprovalRows(root, rows);
   assert.equal(updateFounderApprovalSelection(root, button, summary), 0);
@@ -58,8 +58,11 @@ test("eight-selection cap, accessible count and exact confirmation IDs", () => {
   assert.match(summary.textContent, /^8 selected/);
   assert.equal(button.disabled, false);
   assert.equal(inputs[8].disabled, true);
-  assert.ok(founderApprovalConfirmation(root).includes(rows[0].id));
-  assert.ok(!founderApprovalConfirmation(root).includes(rows[8].id));
+  assert.match(founderApprovalConfirmation(root), /Request 1 · Model Evaluation/);
+  assert.match(founderApprovalConfirmation(root), /Request 8 · Model Evaluation/);
+  assert.ok(!founderApprovalConfirmation(root).includes("Request 9"));
+  assert.ok(!founderApprovalConfirmation(root).includes(rows[0].id));
+  assert.equal(inputs[8].value, rows[8].id);
   inputs[8].checked = true;
   assert.equal(updateFounderApprovalSelection(root, button), 9);
   assert.ok(button.disabled);
@@ -84,4 +87,21 @@ test("settings descriptions are idempotent and leave visibility and handlers unc
   assert.equal(control.disabled, true);
   assert.equal(control.onclick, handler);
   assert.match(doc.getElementById("founder-stop-help").textContent, /existing server control/);
+});
+
+test("request states what approval does and keeps SHA and UUID in Advanced details", () => {
+  const {root} = fixture();
+  const sha = "ab".repeat(20);
+  renderFounderApprovalRows(root, [{...rows[0], delivery_tool: "git_revision", scope: sha}]);
+  const card = root.children[0];
+  const details = card.children.find(child => child.tag === "details");
+  const copy = card.children.find(child => child.tag === "label").querySelectorAll("*");
+  assert.equal(details.children[0].textContent, "Advanced details");
+  assert.ok(details.querySelectorAll("*").some(e => e.textContent === sha));
+  assert.ok(details.querySelectorAll("*").some(e => e.textContent === rows[0].id));
+  assert.ok(copy.every(e => !e.textContent.includes(sha) && !e.textContent.includes(rows[0].id)));
+  assert.ok(copy.some(e => e.textContent.includes("Why approval:")));
+  assert.ok(copy.some(e => e.textContent.includes("Read-only · Fixed scope")));
+  assert.ok(copy.some(e => e.textContent.includes("Queues one job.")));
+  assert.ok(copy.some(e => e.textContent.includes("Cost estimate, retries and authorization duration are not shown here.")));
 });

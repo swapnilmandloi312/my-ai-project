@@ -11,6 +11,17 @@ const TOOL_LABELS = Object.freeze({
   workspace_operations: "Read authorized workspace activity",
 });
 
+const RAW_REFERENCE = /\b(?:[0-9a-f]{40}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b/gi;
+
+function plainScope(value) {
+  const refs = value.match(RAW_REFERENCE);
+  if (!refs) return {summary: value, reference: null};
+  if (refs.length === 1 && value.trim() === refs[0]) {
+    return {summary: "One specific source revision or record. See Advanced details for the exact reference.", reference: value};
+  }
+  return {summary: value.replace(RAW_REFERENCE, "[see Advanced details]"), reference: value};
+}
+
 function node(doc, name, value, className) {
   const element = doc.createElement(name);
   if (value !== undefined) element.textContent = value;
@@ -19,12 +30,18 @@ function node(doc, name, value, className) {
 }
 
 function displayCategory(value) {
-  return value.replace(/[_-]+/g, " ").replace(/^[a-z]/, c => c.toUpperCase());
+  const names = {model_eval: "Model Evaluation", it_ops: "IT Operations", devops: "DevOps",
+    finance_ops: "Finance Operations", hr_ops: "HR Operations", legal_ops: "Legal Operations",
+    sales_ops: "Sales Operations", support_ops: "Support Operations", seo: "SEO", ceo: "CEO"};
+  return Object.hasOwn(names, value) ? names[value]
+    : value.replace(/[_-]+/g, " ").replace(/\b[a-z]/g, c => c.toUpperCase());
 }
 
 export function renderFounderApprovalRows(root, rows, onChange) {
   const doc = root.ownerDocument;
-  const cards = rows.map(row => {
+  const cards = rows.map((row, index) => {
+    const requestNumber = index + 1;
+    const scope = plainScope(row.scope);
     const category = displayCategory(row.category);
     const action = Object.hasOwn(TOOL_LABELS, row.delivery_tool)
       ? TOOL_LABELS[row.delivery_tool]
@@ -36,13 +53,20 @@ export function renderFounderApprovalRows(root, rows, onChange) {
     // Do not normalize, truncate or reconstruct the authenticated job UUID.
     checkbox.value = row.id;
     checkbox.dataset.founderApprovalCategory = category;
+    checkbox.dataset.founderApprovalNumber = String(requestNumber);
     checkbox.onchange = onChange;
     const copy = node(doc, "span", undefined, "founder-approval-content");
-    copy.append(node(doc, "strong", category), node(doc, "span", action),
-      node(doc, "small", "Scope: " + row.scope));
+    copy.append(node(doc, "strong", category),
+      node(doc, "small", "Request " + requestNumber + " · Read-only · Fixed scope"),
+      node(doc, "span", action),
+      node(doc, "small", "Scope: " + scope.summary),
+      node(doc, "small", "Why approval: A founder must review this request before it enters the queue."),
+      node(doc, "small", "If approved: Queues one job. Cost estimate, retries and authorization duration are not shown here."));
     label.append(checkbox, copy);
     const details = node(doc, "details", undefined, "founder-approval-id");
-    details.append(node(doc, "summary", "Job ID"), node(doc, "code", row.id));
+    details.append(node(doc, "summary", "Advanced details"),
+      node(doc, "span", "Job ID"), node(doc, "code", row.id));
+    if (scope.reference) details.append(node(doc, "span", "Exact scope reference"), node(doc, "code", scope.reference));
     card.append(label, details);
     return card;
   });
@@ -63,7 +87,7 @@ export function updateFounderApprovalSelection(root, button, summary = null) {
 export function founderApprovalConfirmation(root) {
   const selected = [...root.querySelectorAll('input[type="checkbox"]:checked')];
   if (selected.length === 0 || selected.length > FOUNDER_BATCH_MAX) return null;
-  const items = selected.map(input => "• " + input.dataset.founderApprovalCategory + " · " + input.value);
+  const items = selected.map(input => "• Request " + input.dataset.founderApprovalNumber + " · " + input.dataset.founderApprovalCategory);
   return "Approve exactly these read-only jobs?\n\n" + items.join("\n")
     + "\n\nApproval puts these jobs in the queue. The emergency stop, agent pauses and attempt limits still apply.";
 }
