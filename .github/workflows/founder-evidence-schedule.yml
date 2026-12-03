@@ -63,3 +63,8 @@ jobs:
           cd deployment/supabase
           psql -X -v ON_ERROR_STOP=1 -f 054_scheduled_world_bank_analyses.sql
           psql -X -v ON_ERROR_STOP=1 -f test_scheduled_world_bank_analyses.sql
+      - name: Verify bounded World Bank retries in the scheduled route
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 057_scheduled_world_bank_retry.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_scheduled_world_bank_retry.sql
