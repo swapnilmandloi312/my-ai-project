@@ -53,6 +53,11 @@ jobs:
           cd deployment/supabase
           psql -X -v ON_ERROR_STOP=1 -f 052_bounded_authorization_renewal.sql
           psql -X -v ON_ERROR_STOP=1 -f test_bounded_authorization_renewal.sql
+      - name: Verify bounded continuation for partial scheduled evidence
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 056_continue_partial_scheduled_evidence.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_continue_partial_scheduled_evidence.sql
       - name: Verify scheduled World Bank quality and forecast evidence
         run: |
           cd deployment/supabase
