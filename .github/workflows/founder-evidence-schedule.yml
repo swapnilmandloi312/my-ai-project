@@ -68,3 +68,9 @@ jobs:
           cd deployment/supabase
           psql -X -v ON_ERROR_STOP=1 -f 057_scheduled_world_bank_retry.sql
           psql -X -v ON_ERROR_STOP=1 -f test_scheduled_world_bank_retry.sql
+      - name: Verify fair scheduled recovery ordering and preserve provenance
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 058_fair_scheduled_recovery.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_fair_scheduled_recovery.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_scheduled_world_bank_analyses.sql
