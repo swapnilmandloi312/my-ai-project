@@ -3,7 +3,7 @@
 DO $$
 DECLARE w constant uuid:='11111111-1111-1111-1111-111111111111';
  task constant text:='ceo-evidence-gap-model_eval';
- j uuid; outcome jsonb;
+ j uuid; outcome jsonb; original_revision bigint;
 BEGIN
  SELECT v.job_id INTO STRICT j FROM sal_ops.verified_scheduled_evidence v
  WHERE v.workspace_id=w AND v.category='model_eval' AND v.provenance='database_schedule';
@@ -34,12 +34,31 @@ BEGIN
  UPDATE sal_ops.tasks t SET updated_at=d.stored_at-interval '1 minute'
  FROM sal_ops.agent_deliverables d WHERE t.workspace_id=w AND t.task_id=task AND d.job_id=j;
 
+ -- Add a second eligible delivery through the scheduler and verifier, not
+ -- by minting a receipt. Both forecasts now match the same open task.
+ UPDATE sal_ops.service_evidence_policies p SET next_due=clock_timestamp()-interval '1 minute'
+ FROM sal_ops.jobs source
+ WHERE p.workspace_id=w AND source.workspace_id=w AND p.template_id=source.id
+  AND source.request_key='fixture-analysis-model_eval';
+ INSERT INTO cron.job_run_details
+ VALUES(5,322,'running',pg_backend_pid(),session_user,clock_timestamp(),NULL);
+ IF sal_ops.run_database_evidence_fallback('test-workspace')<>1
+ THEN RAISE EXCEPTION 'second scheduled forecast did not run'; END IF;
+ UPDATE cron.job_run_details SET status='succeeded',end_time=clock_timestamp() WHERE runid=322;
+ IF sal_ops.verify_database_evidence_fallback('test-workspace')<>1
+ THEN RAISE EXCEPTION 'second scheduled forecast did not verify'; END IF;
+ IF (SELECT count(*) FROM sal_ops.verified_scheduled_evidence
+  WHERE workspace_id=w AND category='model_eval' AND provenance='database_schedule')<>2
+ THEN RAISE EXCEPTION 'fixture must have two eligible forecasts for one task'; END IF;
+ SELECT revision INTO STRICT original_revision FROM sal_ops.tasks WHERE workspace_id=w AND task_id=task;
  outcome:=sal_ops.reconcile_company_task_outputs('test-workspace');
  IF (outcome->>'completed')::int<>1
  THEN RAISE EXCEPTION 'reconciler did not close the independent forecast: %',outcome; END IF;
  IF NOT EXISTS(SELECT FROM sal_ops.company_task_reviews
   WHERE workspace_id=w AND task_id=task AND job_id=j AND summary->>'provenance'='database_schedule')
- OR NOT EXISTS(SELECT FROM sal_ops.tasks WHERE workspace_id=w AND task_id=task AND status='completed')
+ OR NOT EXISTS(SELECT FROM sal_ops.tasks WHERE workspace_id=w AND task_id=task AND status='completed'
+  AND revision=original_revision+1)
+ OR (SELECT count(*) FROM sal_ops.company_task_reviews WHERE workspace_id=w AND task_id=task)<>1
  THEN RAISE EXCEPTION 'independently verified forecast was not reconciled'; END IF;
  IF (sal_ops.reconcile_company_task_outputs('test-workspace')->>'completed')::int<>0
  THEN RAISE EXCEPTION 'scheduled forecast reviewed twice'; END IF;

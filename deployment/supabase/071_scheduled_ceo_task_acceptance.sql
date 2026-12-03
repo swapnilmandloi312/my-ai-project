@@ -67,12 +67,21 @@ BEGIN
   EXCEPTION WHEN data_exception THEN verified:=false;
   END;
   IF NOT coalesce(verified,false) THEN CONTINUE; END IF;
+  -- The scan can contain multiple valid deliveries for the same task, and
+  -- another writer may have updated the task after the scan began.
+  PERFORM 1 FROM sal_ops.tasks current_task
+  WHERE current_task.workspace_id=w AND current_task.task_id=r.task_id
+   AND current_task.status IN ('pending','in_progress') AND current_task.updated_at<=r.stored_at
+  FOR UPDATE;
+  IF NOT FOUND THEN CONTINUE; END IF;
   INSERT INTO sal_ops.company_task_reviews(workspace_id,task_id,job_id,summary)
   VALUES(w,r.task_id,r.id,expected) ON CONFLICT DO NOTHING;
   IF NOT FOUND THEN CONTINUE; END IF;
   UPDATE sal_ops.tasks SET status='completed',revision=revision+1,updated_at=clock_timestamp(),
    evidence_refs=evidence_refs||jsonb_build_array(r.id::text)
-  WHERE workspace_id=w AND task_id=r.task_id;
+  WHERE workspace_id=w AND task_id=r.task_id AND status IN ('pending','in_progress')
+   AND updated_at<=r.stored_at;
+  IF NOT FOUND THEN RAISE EXCEPTION 'locked task state changed during reconciliation'; END IF;
   completed:=completed+1;
  END LOOP;
  RETURN jsonb_build_object('completed',completed,'status','evaluated');
