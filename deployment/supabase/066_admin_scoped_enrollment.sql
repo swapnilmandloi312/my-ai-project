@@ -48,6 +48,28 @@ CREATE TRIGGER guard_enrolled_service_scope
  BEFORE INSERT OR UPDATE OF workspace_id,template_id,expires_at
  ON sal_ops.service_evidence_policies FOR EACH ROW EXECUTE FUNCTION sal_ops.guard_enrolled_service_scope();
 
+-- Retries of one provider run do not count as separate scheduled receipts.
+CREATE FUNCTION sal_ops.rollout_schedule_identity(p_provenance text,p_run_id text)
+RETURNS text LANGUAGE sql IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
+ SELECT CASE
+  WHEN p_provenance='database_schedule' AND p_run_id ~ '^9[0-9]{18}:[1-9][0-9]{0,5}$'
+  THEN 'cron:'||split_part(p_run_id,':',1)
+  WHEN p_provenance='github_schedule' AND p_run_id ~ '^[1-9][0-9]{0,19}:[1-9][0-9]{0,5}$'
+   AND p_run_id !~ '^9[0-9]{18}:' THEN 'github:'||split_part(p_run_id,':',1)
+ END
+$$;
+CREATE FUNCTION sal_ops.rollout_verified_prefix(p_workspace uuid,p_order text[],p_size integer)
+RETURNS integer LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
+ SELECT count(*)::integer
+ FROM (
+  SELECT b.category FROM unnest(p_order) WITH ORDINALITY b(category,ord)
+  JOIN sal_ops.verified_scheduled_evidence v ON v.workspace_id=p_workspace AND v.category=b.category
+  WHERE b.ord<=p_size
+  GROUP BY b.category
+  HAVING count(DISTINCT sal_ops.rollout_schedule_identity(v.provenance,v.run_id))>=2
+ ) reviewed
+$$;
+
 -- This private, invoker-only operation records an independent administrator's
 -- explicit approval. It does not pause/unpause, grant occurrences or start jobs.
 CREATE FUNCTION sal_ops.enroll_service_scope(
@@ -103,6 +125,13 @@ BEGIN
   )
  THEN RAISE EXCEPTION 'Current runtime budget, worker or policy is unavailable' USING ERRCODE='55000'; END IF;
 
+ IF (cardinality(env.eligible_categories)+candidate_count>10
+      AND sal_ops.rollout_verified_prefix(w,env.eligible_categories,10)<>10)
+   OR (cardinality(env.eligible_categories)+candidate_count>20
+      AND sal_ops.rollout_verified_prefix(w,env.eligible_categories,20)<>20)
+ THEN RAISE EXCEPTION 'Prior rollout cohort has not verified two distinct scheduled runs per category'
+       USING ERRCODE='55000'; END IF;
+
  FOR candidate IN
   SELECT * FROM unnest(p_categories,p_tools,p_templates) c(category,tool,template)
  LOOP
@@ -150,6 +179,8 @@ $$;
 REVOKE ALL ON FUNCTION
  sal_ops.enrolled_service_scope_allows(uuid,text,text,uuid,jsonb,timestamptz),
  sal_ops.guard_enrolled_service_scope(),
+ sal_ops.rollout_schedule_identity(text,text),
+ sal_ops.rollout_verified_prefix(uuid,text[],integer),
  sal_ops.enroll_service_scope(text,text[],text[],text[],text[],uuid[],timestamptz,text)
  FROM PUBLIC,anon,authenticated,service_role,sal_job_worker,sal_hourly_worker;
 
@@ -161,7 +192,7 @@ CREATE OR REPLACE FUNCTION sal_ops.advance_production_activation(p_slug text)
  SET search_path TO 'pg_catalog'
 AS $function$
 DECLARE w uuid; lim sal_ops.job_limits%ROWTYPE; env sal_ops.activation_envelopes%ROWTYPE;
- verified int; target int; candidate record; grants int:=0; category_count int; policy_id uuid; units int; allocated int:=0; continuation boolean;
+ verified int; first_two int; first_five int; first_ten int; first_twenty int; target int; candidate record; grants int:=0; category_count int; policy_id uuid; units int; allocated int:=0; continuation boolean;
  stamp timestamptz:=clock_timestamp();
 BEGIN
  SELECT id INTO STRICT w FROM sal_ops.workspaces WHERE slug=p_slug;
@@ -173,12 +204,15 @@ BEGIN
    AND cap_microusd=0 AND reserved_microusd=0 AND settled_microusd=0)
  THEN RETURN jsonb_build_object('status','blocked','grants',0); END IF;
 
- SELECT count(*) INTO verified FROM (
-  SELECT category FROM sal_ops.verified_scheduled_evidence
-  WHERE workspace_id=w AND category=ANY(env.eligible_categories) GROUP BY category HAVING count(*)>=2
- ) per_category;
- target:=least(cardinality(env.eligible_categories),
-   CASE WHEN verified>=20 THEN 40 WHEN verified>=10 THEN 20 WHEN verified>=5 THEN 10 WHEN verified>=2 THEN 5 ELSE 2 END);
+ verified:=sal_ops.rollout_verified_prefix(w,env.eligible_categories,cardinality(env.eligible_categories));
+ first_two:=sal_ops.rollout_verified_prefix(w,env.eligible_categories,2);
+ first_five:=sal_ops.rollout_verified_prefix(w,env.eligible_categories,5);
+ first_ten:=sal_ops.rollout_verified_prefix(w,env.eligible_categories,10);
+ first_twenty:=sal_ops.rollout_verified_prefix(w,env.eligible_categories,20);
+ target:=least(cardinality(env.eligible_categories), CASE
+   WHEN first_twenty=20 AND first_ten=10 AND first_five=5 AND first_two=2 THEN 40
+   WHEN first_ten=10 AND first_five=5 AND first_two=2 THEN 20
+   WHEN first_five=5 AND first_two=2 THEN 10 WHEN first_two=2 THEN 5 ELSE 2 END);
  IF env.expires_at<clock_timestamp()+interval '6 hours' THEN
   RETURN jsonb_build_object('status','envelope_ending','verified',verified,'target',target,'grants',0);
  END IF;
@@ -197,7 +231,7 @@ BEGIN
     AND j.category=ANY(env.eligible_categories)
    ORDER BY j.category,d.stored_at DESC,j.id
   ), ranked AS (
-   SELECT e.*,row_number() OVER(ORDER BY array_position(env.eligible_categories,e.category)) rank
+   SELECT e.*,array_position(env.eligible_categories,e.category) rank
    FROM eligible e
   )
   SELECT r.*,a.paused,prior.id prior_id,prior.revoked_at,prior.expires_at,prior.remaining,prior.controller_grant
@@ -215,10 +249,10 @@ BEGIN
   IF EXISTS(SELECT FROM sal_ops.jobs WHERE workspace_id=w AND category=candidate.category AND state IN ('pending','queued','running'))
   THEN CONTINUE; END IF;
   IF candidate.prior_id IS NULL THEN
-   IF verified<2 THEN CONTINUE; END IF;
+   IF first_two<2 THEN CONTINUE; END IF;
   ELSE
    IF candidate.paused OR candidate.revoked_at IS NOT NULL OR candidate.expires_at>clock_timestamp() THEN CONTINUE; END IF;
-   SELECT count(*) INTO category_count
+   SELECT count(DISTINCT sal_ops.rollout_schedule_identity(v.provenance,v.run_id)) INTO category_count
    FROM sal_ops.verified_scheduled_evidence v JOIN sal_ops.jobs j ON j.id=v.job_id AND j.workspace_id=v.workspace_id
    WHERE v.workspace_id=w AND j.service_policy_id=candidate.prior_id;
    IF category_count<2 THEN
@@ -239,7 +273,7 @@ BEGIN
       AND e.event='activation_controller_grant'
       AND e.detail->>'policy_id'=candidate.prior_id::text
       AND e.detail->>'continuation'='true'
-     ) AND (SELECT count(*) FROM sal_ops.verified_scheduled_evidence v
+     ) AND (SELECT count(DISTINCT sal_ops.rollout_schedule_identity(v.provenance,v.run_id)) FROM sal_ops.verified_scheduled_evidence v
       WHERE v.workspace_id=w AND v.category=candidate.category)>=2)
     THEN CONTINUE;
     END IF;

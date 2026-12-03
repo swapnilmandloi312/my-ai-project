@@ -16,7 +16,7 @@ CREATE TABLE sal_ops.worker_bindings(workspace_id uuid,role_name name,enabled bo
 CREATE TABLE sal_ops.agent_controls(workspace_id uuid,category text,paused bool,revision int,updated_at timestamptz);
 CREATE TABLE sal_ops.jobs(id uuid PRIMARY KEY,workspace_id uuid,category text,delivery_tool text,state text,approved_by uuid,evidence jsonb,service_policy_id uuid);
 CREATE TABLE sal_ops.agent_deliverables(workspace_id uuid,job_id uuid,category text,tool text,commit_lease uuid,stored_at timestamptz,body jsonb);
-CREATE TABLE sal_ops.verified_scheduled_evidence(workspace_id uuid,job_id uuid,category text,run_id text);
+CREATE TABLE sal_ops.verified_scheduled_evidence(workspace_id uuid,job_id uuid,category text,run_id text,provenance text);
 CREATE TABLE sal_ops.service_evidence_policies(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),workspace_id uuid,template_id uuid,expires_at timestamptz,revoked_at timestamptz,remaining int,controller_grant bool);
 CREATE TABLE sal_ops.job_events(workspace_id uuid,job_id uuid,event text,detail jsonb);
 CREATE FUNCTION sal_ops.service_evidence_template_supported(text,text,jsonb) RETURNS bool LANGUAGE sql IMMUTABLE AS $$
@@ -159,7 +159,7 @@ INSERT INTO sal_ops.agent_deliverables
  SELECT workspace_id,id,category,delivery_tool,gen_random_uuid(),now()+interval '1 second',
   jsonb_build_object('recorded_evidence',evidence)
  FROM sal_ops.jobs WHERE id='88888888-8888-8888-8888-888888888885';
-INSERT INTO sal_ops.verified_scheduled_evidence SELECT id,gen_random_uuid(),category,run
+INSERT INTO sal_ops.verified_scheduled_evidence SELECT id,gen_random_uuid(),category,run,'github_schedule'
  FROM sal_ops.workspaces CROSS JOIN unnest(ARRAY['engineering','quality']) c(category)
  CROSS JOIN unnest(ARRAY['51:1','52:1']) r(run) WHERE slug='fixture';
 DO $$
@@ -180,3 +180,62 @@ BEGIN
  THEN RAISE EXCEPTION 'Controller did not use the pinned reviewed templates: %',result; END IF;
 END
 $$;
+
+-- Base ordinals are durable even when the first ten templates are missing.
+-- A future eligible category cannot move from ordinal 11 into stages 2/5/10.
+INSERT INTO sal_ops.agent_profiles VALUES ('architecture'),('automation'),('backend'),('devops'),
+ ('frontend'),('technical_writing'),('research'),('market_research');
+INSERT INTO sal_ops.agent_controls(workspace_id,category,paused,revision,updated_at)
+ SELECT w.id,p.category,true,1,now() FROM sal_ops.workspaces w CROSS JOIN sal_ops.agent_profiles p
+ WHERE w.slug='other' AND p.category IN ('architecture','automation','backend','devops','frontend','technical_writing','research','market_research');
+UPDATE sal_ops.activation_envelopes
+ SET eligible_categories=ARRAY['engineering','quality','architecture','automation','backend','devops',
+   'frontend','technical_writing','research','market_research']
+ WHERE workspace_id='22222222-2222-2222-2222-222222222222';
+UPDATE sal_ops.service_renewal_policies p SET eligible_categories=e.eligible_categories
+ FROM sal_ops.activation_envelopes e WHERE p.workspace_id=e.workspace_id
+   AND p.workspace_id='22222222-2222-2222-2222-222222222222';
+INSERT INTO sal_ops.verified_scheduled_evidence
+ SELECT e.workspace_id,gen_random_uuid(),c.category,r.run_id,r.provenance
+ FROM sal_ops.activation_envelopes e CROSS JOIN LATERAL unnest(e.eligible_categories) c(category)
+ CROSS JOIN (VALUES('9000000000000000051:1','database_schedule'),('9000000000000000051:2','database_schedule'),
+   ('9000000000000000052:1','github_schedule'),('52:1','github_schedule')) r(run_id,provenance)
+ WHERE e.workspace_id='22222222-2222-2222-2222-222222222222'
+ AND (c.category<>'research' OR r.run_id<>'52:1');
+DO $$
+DECLARE w constant uuid:='22222222-2222-2222-2222-222222222222';
+ baseline text[]; result jsonb;
+BEGIN
+ SELECT eligible_categories INTO baseline FROM sal_ops.activation_envelopes WHERE workspace_id=w;
+ IF sal_ops.rollout_verified_prefix(w,baseline,10)<>9
+ OR sal_ops.rollout_schedule_identity('database_schedule','9000000000000000051:1') IS DISTINCT FROM 'cron:9000000000000000051'
+ OR sal_ops.rollout_schedule_identity('github_schedule','52:1') IS DISTINCT FROM 'github:52'
+ OR sal_ops.rollout_schedule_identity('github_schedule','9000000000000000052:1') IS NOT NULL
+ OR sal_ops.rollout_schedule_identity('database_schedule','52:1') IS NOT NULL
+ OR sal_ops.rollout_schedule_identity('manual','52:1') IS NOT NULL
+ THEN RAISE EXCEPTION 'provider run provenance or retry rules regressed'; END IF;
+ BEGIN
+  PERFORM sal_ops.enroll_service_scope('other',baseline,baseline,
+   ARRAY['model_eval'],ARRAY['world_bank_forecast'],ARRAY['88888888-8888-8888-8888-888888888884']::uuid[],
+   '2099-01-01Z','founder-authorization-2');
+  RAISE EXCEPTION 'Enrolled ordinal 11 before all baseline schedules verified';
+ EXCEPTION WHEN object_not_in_prerequisite_state THEN NULL; END;
+ IF EXISTS(SELECT FROM sal_ops.service_scope_enrollments WHERE workspace_id=w)
+ THEN RAISE EXCEPTION 'Rejected package changed state'; END IF;
+ -- Simulate an already-scoped legacy row without accepting it.
+ UPDATE sal_ops.activation_envelopes SET eligible_categories=baseline||ARRAY['model_eval'] WHERE workspace_id=w;
+ UPDATE sal_ops.service_renewal_policies SET eligible_categories=baseline||ARRAY['model_eval'] WHERE workspace_id=w;
+ result:=sal_ops.advance_production_activation('other');
+ IF result->>'target'<>'10' OR result->>'grants'<>'0'
+ THEN RAISE EXCEPTION 'Ordinal 11 moved into stage 10 when earlier templates were missing: %',result; END IF;
+ UPDATE sal_ops.activation_envelopes SET eligible_categories=baseline WHERE workspace_id=w;
+ UPDATE sal_ops.service_renewal_policies SET eligible_categories=baseline WHERE workspace_id=w;
+ INSERT INTO sal_ops.verified_scheduled_evidence VALUES(w,gen_random_uuid(),'research','52:1','github_schedule');
+ IF sal_ops.enroll_service_scope('other',baseline,baseline,
+   ARRAY['model_eval'],ARRAY['world_bank_forecast'],ARRAY['88888888-8888-8888-8888-888888888884']::uuid[],
+   '2099-01-01Z','founder-authorization-2')<>1
+ THEN RAISE EXCEPTION 'Approved append with ten independently verified categories failed'; END IF;
+ result:=sal_ops.advance_production_activation('other');
+ IF result->>'target'<>'11' OR result->>'grants'<>'1'
+ THEN RAISE EXCEPTION 'Ordinal 11 did not activate after two distinct receipts for all 10 categories: %',result; END IF;
+END $$;
