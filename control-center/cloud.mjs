@@ -1,4 +1,4 @@
-import {cloudClient,evidenceContracts} from "./cloud-core.mjs?v=developer-docs-1";import config from "./cloud-config.mjs?v=business-evidence-1";import {renderQueue,clearQueue} from "./queue-ui.mjs?v=business-evidence-1";
+import {cloudClient,evidenceContracts} from "./cloud-core.mjs?v=developer-docs-2";import config from "./cloud-config.mjs?v=business-evidence-1";import {renderQueue,clearQueue} from "./queue-ui.mjs?v=business-evidence-1";
 const $=id=>document.getElementById(id);let client,token="",busy=false;
 const sessionKey="swapnil-ai-labs:founder-session:"+config?.url;
 let expiryTimer;
@@ -221,7 +221,7 @@ $("prepare-acceptance").onsubmit=e=>{
   if($("prepare-acceptance").hidden)return;
   const revision=$("acceptance-revision").value.trim();
   if(!/^[a-f0-9]{40}$/.test(revision))return;
-  const categories=Object.keys(evidenceContracts).filter(category=>!["engineering","research"].includes(category));
+  const categories=Object.keys(evidenceContracts).filter(category=>!["engineering","research","developer_relations"].includes(category));
   act(async()=>{
     const session=token, failures=[];
     let prepared=0;
