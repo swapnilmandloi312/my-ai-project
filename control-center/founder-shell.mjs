@@ -127,10 +127,12 @@ export function renderFounderActivity({queue,deliverables,reports}){
  input.oninput=draw;draw();
 }
 
-export function confirmFounderApproval(message){
+export function confirmFounderApproval(message,{title="Confirm these requests",label="Confirm approval",requireDialog=false}={}){
  const dialog=$("founder-approval-dialog");
- if(typeof dialog.showModal!=="function")return Promise.resolve(window.confirm(message));
+ if(typeof dialog.showModal!=="function")return Promise.resolve(requireDialog?false:window.confirm(message));
  if(dialog.open)return Promise.resolve(false);
+ $("founder-confirm-title").textContent=title;
+ $("founder-confirm-approval").textContent=label;
  $("founder-confirm-copy").textContent=message;
  dialog.returnValue="cancel";
  return new Promise(resolve=>{

@@ -57,6 +57,7 @@ globalThis.document={
 };
 let role="founder";
 globalThis.fetch=async url=>{
+  assert.equal(url.endsWith("/sal_set_ceo_staging"),false,"settings load/cancel cannot change staging");
   const result=url.includes("/token?")?{access_token:"fixture"}:
     url.endsWith("sal_workspace_snapshot")?{workspace:"Demo",role,tasks:[],reports:[]}:[];
   return {ok:true,status:200,json:async()=>result};
@@ -66,6 +67,7 @@ const source=(await readFile(new URL("./cloud.mjs",import.meta.url),"utf8"))
   .replace(/import \{renderFounderApprovalRows,[^}]+\} from "[^"]+";/,"const renderFounderApprovalRows=()=>{};const updateFounderApprovalSelection=()=>{};const founderApprovalConfirmation=()=>null;const enhanceFounderSettings=()=>{};")
   .replace(/import \{renderFounderWorkforce\} from "[^"]+";/,"const renderFounderWorkforce=()=>{};")
   .replace(/import \{renderFounderInsights\} from "[^"]+";/,"const renderFounderInsights=()=>{};")
+  .replace(/"\.\/founder-ceo-staging\.mjs[^"]*"/,JSON.stringify(new URL("./founder-ceo-staging.mjs",import.meta.url).href))
   .replace(/"\.\/cloud-core\.mjs[^"]*"/,JSON.stringify(new URL("./cloud-core.mjs",import.meta.url).href))
   .replace(/import config from "[^"]+";/,"const config="+JSON.stringify({...c,queueEnabled:true})+";")
   .replace(/import \{renderQueue,clearQueue\} from "[^"]+";/,
@@ -75,11 +77,16 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
 document.getElementById("login").submit({preventDefault(){}});
 await tick();
 assert.equal(document.getElementById("engineering-evidence").hidden,false);
+assert.equal(document.getElementById("founder-ceo-staging").hidden,false);
+assert.equal(document.getElementById("ceo-staging-status").textContent,"");
+await document.getElementById("enable-ceo-staging").onclick();
 assert.match(document.getElementById("notice").textContent,/agent status is unavailable/);
 role="viewer";
 document.getElementById("refresh-cloud").onclick();
 await tick();
 assert.equal(document.getElementById("engineering-evidence").hidden,true);
+assert.equal(document.getElementById("founder-ceo-staging").hidden,true);
+assert.equal(document.getElementById("enable-ceo-staging").disabled,true);
 
 const policyCalls=[];
 const policyApi=cloudClient(c,async(u,o)=>{
@@ -107,3 +114,16 @@ assert.deepEqual(intakeCalls.map(x=>x.p_refs),[{doi:"10.1093/mind/lix.236.433"},
 await assert.rejects(()=>intake.submitEvidence(token,"finance",""),/Unsupported/);
 await assert.rejects(()=>intake.submitEvidence(token,"research","https://example.com"),/valid DOI/);
 assert.equal(intakeCalls.length,3);
+
+const ceoRequests=[];
+const ceoApi=cloudClient(c,async(u,o)=>{
+  assert.equal(u,c.url+"/rest/v1/rpc/sal_submit_evidence_job");
+  assert.equal(o.headers.Authorization,"Bearer fixture");
+  ceoRequests.push(JSON.parse(o.body));
+  return {ok:true,status:200,json:async()=>jobId};
+});
+await assert.rejects(ceoApi.submitEvidence(token,"ceo","",{acceptance:true}),/fresh CEO/);
+assert.equal(ceoRequests.length,0,"CEO brief excluded from generic acceptance templates");
+assert.equal(await ceoApi.submitEvidence(token,"ceo","must-not-leave-browser"),jobId);
+assert.match(ceoRequests[0].p_key,/^ceo:\d{4}-\d{2}-\d{2}T\d{2}$/);
+assert.deepEqual(ceoRequests[0],{p_slug:"swapnil-ai-labs",p_category:"ceo",p_key:ceoRequests[0].p_key,p_refs:{snapshot:"workspace"}});

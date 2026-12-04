@@ -1,6 +1,7 @@
 export const evidenceContracts=Object.freeze({
   ...Object.fromEntries(["architecture","automation","backend","developer_relations","devops","engineering","frontend","quality","technical_writing"].map(category=>[category,"source_revision"])),
   research:"doi",
+  ceo:"snapshot",
   ...Object.fromEntries(["security","privacy","compliance","it_ops","observability","incident_response","integration"].map(category=>[category,"snapshot"]))
 });
 export function validateConfig(c){if(!c||typeof c.url!=="string"||!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(c.url)||typeof c.key!=="string"||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(c.key))throw Error("Cloud configuration unavailable");return c}
@@ -10,6 +11,12 @@ export function cloudClient(config,fetcher=fetch){const c=validateConfig(config)
  if(!result||["verified_categories","registered_categories","pending_approvals","terminal_failures"].some(k=>!Number.isSafeInteger(result[k])||result[k]<0))
    throw Error("Invalid business overview");
  return result;
+},async setCeoStaging(token,enabled){
+ if(!token)throw Error("Sign in first");
+ if(typeof enabled!=="boolean")throw Error("Choose explicitly whether to enable staging");
+ const saved=await call("/rest/v1/rpc/sal_set_ceo_staging",{p_slug:"swapnil-ai-labs",p_enabled:enabled},token);
+ if(saved!==enabled)throw Error("The requested staging change could not be confirmed");
+ return saved;
 },async pendingEvidence(token){
  if(!token)throw Error("Sign in first");
  const rows=await call("/rest/v1/rpc/sal_pending_evidence_approvals",{p_slug:"swapnil-ai-labs"},token);
@@ -30,6 +37,7 @@ return this.submitEvidence(token,"engineering",revision);
 },async submitEvidence(token,category,input,{acceptance=false}={}){
 if(!token)throw Error("Sign in first");
 if(!Object.hasOwn(evidenceContracts,category))throw Error("Unsupported evidence category");
+if(category==="ceo"&&acceptance)throw Error("Request a fresh CEO delegation brief separately");
 const field=evidenceContracts[category];
 let value=input;
 if(field==="source_revision"&&!/^[0-9a-f]{40}$/.test(value))throw Error("Enter a full GitHub commit SHA");

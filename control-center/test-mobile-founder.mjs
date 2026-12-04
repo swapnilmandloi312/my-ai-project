@@ -4,7 +4,7 @@ import {readFile} from "node:fs/promises";
 import {chromium,devices} from "playwright";
 
 const config={url:"https://example.supabase.co",key:"sb_publishable_fixture",queueEnabled:true};
-const allowed=new Set(["cloud.html","cloud.mjs","cloud-core.mjs","cloud-config.mjs","queue-ui.mjs","style.css","founder.css","founder-shell.mjs","founder-approvals.mjs","founder-workforce.mjs","founder-insights.mjs","founder-inter.woff2"]);
+const allowed=new Set(["cloud.html","cloud.mjs","cloud-core.mjs","cloud-config.mjs","queue-ui.mjs","style.css","founder.css","founder-shell.mjs","founder-ceo-staging.mjs","founder-approvals.mjs","founder-workforce.mjs","founder-insights.mjs","founder-inter.woff2"]);
 const server=createServer(async(req,res)=>{
   const file=new URL(req.url,"http://localhost").pathname.slice(1);
   if(!allowed.has(file)){res.writeHead(404).end();return}
