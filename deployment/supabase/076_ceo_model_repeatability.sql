@@ -3,7 +3,7 @@ BEGIN;
 -- Evidence-only objective: detect changes across already verified runs of
 -- the same pinned public forecast. This never dispatches or grants work.
 CREATE FUNCTION sal_ops.review_model_eval_repeatability(p_slug text)
-RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog SET lock_timeout='250ms' AS $
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog SET lock_timeout='250ms' AS $$
 DECLARE w uuid; candidate record; report_key text; follow_key text; changed boolean;
  compared int:=0; followups int:=0;
 BEGIN

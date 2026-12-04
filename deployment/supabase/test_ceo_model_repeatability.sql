@@ -60,11 +60,11 @@ BEGIN
 END $$;
 -- This forced optional observer failure is inside the same disposable test.
 CREATE OR REPLACE FUNCTION sal_ops.review_model_eval_repeatability(p_slug text)
-RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 BEGIN
  RAISE EXCEPTION USING ERRCODE='22023', MESSAGE='fixture opaque observer error';
-END $;
-DO $
+END $$;
+DO $$
 DECLARE w constant uuid:='11111111-1111-1111-1111-111111111111'; result jsonb;
 BEGIN
  DELETE FROM sal_ops.verified_company_memory WHERE workspace_id=w;
@@ -76,5 +76,5 @@ BEGIN
   OR result::text LIKE '%fixture opaque observer error%'
   OR NOT EXISTS(SELECT FROM sal_ops.verified_company_memory WHERE workspace_id=w AND category='model_eval')
  THEN RAISE EXCEPTION 'optional observer failure degraded core recovery/memory or leaked message'; END IF;
-END $;
+END $$;
 ROLLBACK;
