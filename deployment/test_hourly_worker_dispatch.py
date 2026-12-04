@@ -31,6 +31,36 @@ class HourlyWorkerDispatchTest(unittest.TestCase):
                 evidence_worker.main()
         self.assertEqual(run.call_count, 3)
 
+    def test_scheduled_operations_get_first_slot_and_failures_stay_visible(self):
+        yaml = WORKFLOW.read_text()
+        script = textwrap.dedent(re.split(r"(?m)^\s{8}run: \|\s*\n", yaml, maxsplit=1)[1])
+        start = script.index('  batch=4\n')
+        end = script.index('\nelse\n', start)
+        schedule = """set -eu
+env() { shift 2; "$@"; }
+python3() {
+    printf '%s\n' "$3 $4 $5"
+    if [[ "$3" == --operations ]]; then return 1; fi
+}
+bash() { echo staging; }
+psql() { return "$MATERIALIZE_STATUS"; }
+OPERATIONS_HOURLY=true
+EVIDENCE_HOURLY=true
+EVIDENCE_SCHEDULES=true
+""" + script[start:end]
+        for materialize_status, expected in (
+            ("0", ["--operations --batch 2", "staging", "--public-github --batch 2"]),
+            ("1", ["--operations --batch 2", "staging"]),
+        ):
+            with self.subTest(materialize_status=materialize_status):
+                run = subprocess.run(
+                    ["bash", "-c", schedule],
+                    env={**os.environ, "MATERIALIZE_STATUS": materialize_status},
+                    capture_output=True, text=True, timeout=10,
+                )
+                self.assertEqual(run.returncode, 1, run.stderr)
+                self.assertEqual(run.stdout.splitlines(), expected)
+
     def assert_one_job(self, mode, adapter):
         yaml = WORKFLOW.read_text()
         self.assertRegex(yaml, rf"(?m)^\s+- {mode}\s*$")
