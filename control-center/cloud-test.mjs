@@ -35,6 +35,16 @@ const evidenceApi=cloudClient(c,async(u,o)=>{
 await assert.rejects(()=>evidenceApi.submitEngineeringEvidence("",revision),/Sign in/);
 await assert.rejects(()=>evidenceApi.submitEngineeringEvidence(token,"main"),/commit SHA/);
 assert.equal(await evidenceApi.submitEngineeringEvidence(token,revision),jobId);
+const docsApi=cloudClient(c,async(u,o)=>{
+  assert.equal(u,c.url+"/rest/v1/rpc/sal_submit_evidence_job");
+  assert.equal(o.headers.Authorization,"Bearer fixture");
+  assert.deepEqual(JSON.parse(o.body),{p_slug:"swapnil-ai-labs",p_category:"developer_relations",
+    p_key:"developer_relations:"+revision,p_refs:{source_revision:revision}});
+  return {ok:true,status:200,json:async()=>jobId};
+});
+await assert.rejects(()=>docsApi.submitEvidence(token,"developer_relations","main"),/commit SHA/);
+assert.equal(await docsApi.submitEvidence(token,"developer_relations",revision),jobId);
+
 
 const {readFile}=await import("node:fs/promises");
 const elements=new Map();
@@ -52,6 +62,10 @@ globalThis.fetch=async url=>{
   return {ok:true,status:200,json:async()=>result};
 };
 const source=(await readFile(new URL("./cloud.mjs",import.meta.url),"utf8"))
+  .replace(/import \{initFounderShell,[^}]+\} from "[^"]+";/,"const initFounderShell=()=>{};const founderSession=()=>{};const renderFounderSummary=()=>{};const markFounderRefreshFailed=()=>{};const renderFounderActivity=()=>{};const confirmFounderApproval=async()=>false;")
+  .replace(/import \{renderFounderApprovalRows,[^}]+\} from "[^"]+";/,"const renderFounderApprovalRows=()=>{};const updateFounderApprovalSelection=()=>{};const founderApprovalConfirmation=()=>null;const enhanceFounderSettings=()=>{};")
+  .replace(/import \{renderFounderWorkforce\} from "[^"]+";/,"const renderFounderWorkforce=()=>{};")
+  .replace(/import \{renderFounderInsights\} from "[^"]+";/,"const renderFounderInsights=()=>{};")
   .replace(/"\.\/cloud-core\.mjs[^"]*"/,JSON.stringify(new URL("./cloud-core.mjs",import.meta.url).href))
   .replace(/import config from "[^"]+";/,"const config="+JSON.stringify({...c,queueEnabled:true})+";")
   .replace(/import \{renderQueue,clearQueue\} from "[^"]+";/,
@@ -61,7 +75,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
 document.getElementById("login").submit({preventDefault(){}});
 await tick();
 assert.equal(document.getElementById("engineering-evidence").hidden,false);
-assert.match(document.getElementById("notice").textContent,/Queue unavailable/);
+assert.match(document.getElementById("notice").textContent,/agent status is unavailable/);
 role="viewer";
 document.getElementById("refresh-cloud").onclick();
 await tick();

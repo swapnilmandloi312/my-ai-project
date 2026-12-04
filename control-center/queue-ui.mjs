@@ -6,15 +6,20 @@ export function clearQueue(){
  $("job-workspace").hidden=true;
  for(const id of ["job-results","job-events","job-profiles","job-category","job-parent"])$(id).replaceChildren();
 }
-export async function renderQueue(client,token,act){
+export async function renderQueue(client,token,act,isCurrent=()=>true){
  const s=await client.jobCommand(token,"snapshot");
+ if(!isCurrent())return;
  const founder=s.role==="founder",writer=founder||s.role==="operator";
  $("job-workspace").hidden=false;
  $("job-founder").hidden=!founder;$("job-submit").hidden=!writer;
  $("job-limits").textContent=(s.limits.stopped?"STOPPED":"EXECUTION ENABLED")+" · "+s.limits.attempts_used+"/"+s.limits.attempt_limit+" lifetime attempts";
  $("attempt-limit").value=s.limits.attempt_limit;
  const command=(action,args)=>act(async()=>{
-   await client.jobCommand(token,action,args);await renderQueue(client,token,act);
+   if(!isCurrent())return;
+   await client.jobCommand(token,action,args);
+   if(!isCurrent())return;
+   await renderQueue(client,token,act,isCurrent);
+   if(!isCurrent())return;
    $("job-notice").textContent="Command accepted by server.";
  });
  $("resume-jobs").onclick=()=>{

@@ -1,0 +1,235 @@
+{
+  "schema_version": 1,
+  "initiatives": [
+    {
+      "id": "ai-work-observatory",
+      "name": "AI Work Observatory",
+      "owner": "observability",
+      "objective": "Make reliability, recovery and cost per independently accepted outcome measurable.",
+      "tasks": [
+        {
+          "id": "portfolio-obs-verified-cohort",
+          "owner": "observability",
+          "title": "Measure a pinned 24-hour independently verified scheduler cohort",
+          "scope": "Aggregate existing receipts, jobs, leases and cron runs; keep payloads private.",
+          "priority": "P1",
+          "depends_on": [],
+          "evidence_refs": [
+            "deployment/diagnostics/production-cadence.sql"
+          ],
+          "acceptance": {
+            "metric": "cross-checked UTC production cohorts",
+            "target": 1,
+            "operator": "gte",
+            "protocol": "Reproduce counts from distinct scheduler run IDs, report acceptance rate and p50/p95 latency with denominators, and identify unknown spend allocation rather than treating it as zero.",
+            "requires_independent_review": true
+          }
+        },
+        {
+          "id": "portfolio-obs-recovery-baseline",
+          "owner": "quality",
+          "title": "Validate recovery and collaboration baselines",
+          "scope": "Compare verified jobs with retry/recovery and dependency evidence.",
+          "priority": "P2",
+          "depends_on": [
+            "portfolio-obs-verified-cohort"
+          ],
+          "evidence_refs": [
+            "deployment/supabase/053_verified_company_memory.sql"
+          ],
+          "acceptance": {
+            "metric": "independently reviewed recovery baseline reports",
+            "target": 1,
+            "operator": "gte",
+            "protocol": "Report observed cases, definitions and unobserved categories separately; verify recovery rate and cross-agent completion against receipts.",
+            "requires_independent_review": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "agent-harness-service",
+      "name": "Agent Harness as a Service",
+      "owner": "architecture",
+      "objective": "Deliver a reusable host-authorized harness for an independently reviewed read-only workflow.",
+      "tasks": [
+        {
+          "id": "portfolio-harness-contract-replay",
+          "owner": "security",
+          "title": "Verify the read-only harness contract against a denial matrix",
+          "scope": "Use the existing secure service as the baseline; target isolation, replay, revocation, and emergency stop.",
+          "priority": "P1",
+          "depends_on": [],
+          "evidence_refs": [
+            "docs/SECURITY_ACCEPTANCE.md"
+          ],
+          "acceptance": {
+            "metric": "unauthorized executions across the recorded denial suite",
+            "target": 0,
+            "operator": "eq",
+            "protocol": "Record suite size and exact test command, show valid access still works, and distinguish local test evidence from production certification.",
+            "requires_independent_review": true
+          }
+        },
+        {
+          "id": "portfolio-harness-pilot-package",
+          "owner": "engineering",
+          "title": "Package one deployable no-spend read-only harness demo",
+          "scope": "Package the local reference and document observable rollback; do not contact or onboard customers.",
+          "priority": "P2",
+          "depends_on": [
+            "portfolio-harness-contract-replay"
+          ],
+          "evidence_refs": [
+            "secure_service/README.md"
+          ],
+          "acceptance": {
+            "metric": "reproducible demo workflows with rollback evidence",
+            "target": 1,
+            "operator": "gte",
+            "protocol": "Deliver contract, sample replay, signed-off expected behavior and a documented teardown; disclose environment and any readiness gaps.",
+            "requires_independent_review": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "solution-engineering",
+      "name": "Autonomous Solution Engineering Platform",
+      "owner": "product",
+      "objective": "Turn an attributable business signal into a feasible supervised automation proposal.",
+      "tasks": [
+        {
+          "id": "portfolio-solutions-proposal-template",
+          "owner": "product",
+          "title": "Produce a sourced solution proposal for independent review",
+          "scope": "Use a first-party business signal and the existing commercial qualification approach; produce an internal draft only.",
+          "priority": "P1",
+          "depends_on": [],
+          "evidence_refs": [
+            "distribution/COMMERCIAL_PILOT.md"
+          ],
+          "acceptance": {
+            "metric": "independently reviewable sourced proposals",
+            "target": 1,
+            "operator": "gte",
+            "protocol": "Include one attributable signal, a clearly labeled pain hypothesis, scoped intervention, ROI assumptions, measurement and rollback; no external communication.",
+            "requires_independent_review": true
+          }
+        },
+        {
+          "id": "portfolio-solutions-dedup-gate",
+          "owner": "sales_ops",
+          "title": "Validate handoff to existing outreach without duplicate contact",
+          "scope": "Prepare a dry-run handoff that checks existing campaign evidence, approval and opted-out records without copying personal contact data into the repository.",
+          "priority": "P2",
+          "depends_on": [
+            "portfolio-solutions-proposal-template"
+          ],
+          "evidence_refs": [
+            "distribution/COMMERCIAL_PILOT.md"
+          ],
+          "acceptance": {
+            "metric": "unapproved or duplicate sends in dry run",
+            "target": 0,
+            "operator": "eq",
+            "protocol": "Demonstrate both allowed and decision-denied fixtures, with a reproducible local check. Do not start or modify a campaign.",
+            "requires_independent_review": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "finance-operations",
+      "name": "AI Finance Operations Platform",
+      "owner": "finance_ops",
+      "objective": "Detect invoice and reconciliation exceptions using reviewed evidence and human approval.",
+      "tasks": [
+        {
+          "id": "portfolio-finance-demo-baseline",
+          "owner": "finance_ops",
+          "title": "Establish a labeled synthetic reconciliation baseline",
+          "scope": "Use licensed or existing synthetic invoices; compare to a deterministic exact-match baseline and label data synthetic.",
+          "priority": "P1",
+          "depends_on": [],
+          "evidence_refs": [
+            "datasets/README.md"
+          ],
+          "acceptance": {
+            "metric": "baseline runs with versioned dataset and labels",
+            "target": 1,
+            "operator": "gte",
+            "protocol": "Export aggregate false-positive and false-negative counts, cases evaluated and limitations; no use of customer data or financial actions.",
+            "requires_independent_review": true
+          }
+        },
+        {
+          "id": "portfolio-finance-review-trace",
+          "owner": "quality",
+          "title": "Verify finance exception review and approval trace",
+          "scope": "Validate reviewer decisions on labeled exceptions in an isolated Work Relay fixture.",
+          "priority": "P2",
+          "depends_on": [
+            "portfolio-finance-demo-baseline"
+          ],
+          "evidence_refs": [
+            "docs/WORK_RELAY.md"
+          ],
+          "acceptance": {
+            "metric": "unapproved actions across the recorded workflow tests",
+            "target": 0,
+            "operator": "eq",
+            "protocol": "Verify evidence and reviewer provenance with a positive review case and rejection cases; never initiate payments, accounting entries or external writes.",
+            "requires_independent_review": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "adaptive-intelligence",
+      "name": "Adaptive Intelligence Engine",
+      "owner": "model_eval",
+      "objective": "Test whether resource-aware routing can preserve accuracy and reduce measured resource use.",
+      "tasks": [
+        {
+          "id": "portfolio-adaptive-holdout-protocol",
+          "owner": "research",
+          "title": "Freeze a reproducible task routing holdout and baseline",
+          "scope": "Use an approved local dataset with rights and a pinned revision; define deterministic and model baselines and stratified holdout.",
+          "priority": "P1",
+          "depends_on": [],
+          "evidence_refs": [
+            "intelligence/README.md"
+          ],
+          "acceptance": {
+            "metric": "reproducible, independently reviewed frozen benchmark protocols",
+            "target": 1,
+            "operator": "gte",
+            "protocol": "Commit a manifest with source license, train/holdout split, baseline, metrics and falsification criterion; no claim of novelty.",
+            "requires_independent_review": true
+          }
+        },
+        {
+          "id": "portfolio-adaptive-routing-experiment",
+          "owner": "model_eval",
+          "title": "Compare deterministic, fixed-model and adaptive routing offline",
+          "scope": "Run identical held-out inputs with explicitly permitted local compute only, preserving versioned results.",
+          "priority": "P2",
+          "depends_on": [
+            "portfolio-adaptive-holdout-protocol"
+          ],
+          "evidence_refs": [
+            "research/REPORT.md"
+          ],
+          "acceptance": {
+            "metric": "routing strategies compared on identical held-out examples",
+            "target": 3,
+            "operator": "gte",
+            "protocol": "Report accuracy, latency, resource usage and uncertainty including negative results; do not claim real provider savings from simulation.",
+            "requires_independent_review": true
+          }
+        }
+      ]
+    }
+  ]
+}

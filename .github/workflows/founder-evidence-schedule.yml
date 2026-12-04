@@ -40,10 +40,58 @@ jobs:
       - name: Verify public-source adapter boundaries and grants
         run: |
           cd deployment/supabase
-          for script in 011_scoped_operations_evidence.sql 013_crossref_research_evidence.sql 018_world_bank_market_evidence.sql 040_database_scheduled_evidence_fallback.sql 042_extend_fallback_to_all_git_categories.sql 049_extend_fallback_to_public_data.sql 051_defer_saturated_service_dispatch.sql test_public_scheduled_evidence.sql; do
+          for script in 011_scoped_operations_evidence.sql 013_crossref_research_evidence.sql 018_world_bank_market_evidence.sql 021_npm_competitive_evidence.sql 022_world_bank_data_quality.sql 028_world_bank_model_evaluation.sql 040_database_scheduled_evidence_fallback.sql 042_extend_fallback_to_all_git_categories.sql 049_extend_fallback_to_public_data.sql 051_defer_saturated_service_dispatch.sql test_public_scheduled_evidence.sql; do
             psql -X -v ON_ERROR_STOP=1 -f "$script"
           done
           psql -X -v ON_ERROR_STOP=1 -f test_ceo_dependency_checkpoints.sql
+      - name: Verify company memory provenance, freshness and isolation
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/053_verified_company_memory.sql
+          psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_verified_company_memory.sql
+      - name: Verify administrator-only renewal and rolling weekly limits
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 052_bounded_authorization_renewal.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_bounded_authorization_renewal.sql
+      - name: Verify bounded continuation for partial scheduled evidence
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 056_continue_partial_scheduled_evidence.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_continue_partial_scheduled_evidence.sql
+      - name: Verify scheduled World Bank quality and forecast evidence
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 054_scheduled_world_bank_analyses.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_scheduled_world_bank_analyses.sql
+      - name: Verify bounded World Bank retries in the scheduled route
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 057_scheduled_world_bank_retry.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_scheduled_world_bank_retry.sql
+      - name: Verify fair scheduled recovery ordering and preserve provenance
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 058_fair_scheduled_recovery.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_fair_scheduled_recovery.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_scheduled_world_bank_analyses.sql
+      - name: Verify adaptive dispatch backpressure under existing limits
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 060_database_evidence_dispatch_headroom.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_database_evidence_dispatch_headroom.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_scheduled_world_bank_analyses.sql
+      - name: Verify recovery lane uses independently verified coverage
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 062_recovery_priority_by_coverage.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_recovery_priority_by_coverage.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_scheduled_world_bank_analyses.sql
+      - name: Verify developer documentation lease and scheduled evidence
+        run: |
+          cd deployment/supabase
+          for script in 059_scheduled_npm_competitive_evidence.sql 061_developer_docs_manifest_source.sql 064_developer_docs_production_route.sql test_developer_docs_production_route.sql test_scheduled_world_bank_analyses.sql; do
+            psql -X -v ON_ERROR_STOP=1 -f "$script"
+          done
       - name: Verify research source eligibility and metadata caveats
         run: |
           cd deployment/supabase

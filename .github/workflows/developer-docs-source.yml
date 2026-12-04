@@ -1,0 +1,36 @@
+name: Developer documentation source verification
+on:
+  pull_request:
+    paths:
+      - 'deployment/supabase/061_developer_docs_manifest_source.sql'
+      - 'deployment/supabase/test_developer_docs_manifest_source.sql'
+      - '.github/workflows/developer-docs-source.yml'
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: synthetic-ci-only
+          POSTGRES_DB: sal_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: synthetic-ci-only
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGDATABASE: sal_test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test fixed GitHub routes, evidence normalization and role isolation
+        run: psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_developer_docs_manifest_source.sql
