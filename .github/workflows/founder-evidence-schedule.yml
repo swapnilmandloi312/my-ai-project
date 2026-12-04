@@ -104,3 +104,8 @@ jobs:
           cd deployment/supabase
           psql -X -v ON_ERROR_STOP=1 -f 077_shared_evidence_attempt_budget.sql
           psql -X -v ON_ERROR_STOP=1 -f test_shared_evidence_attempt_budget.sql
+      - name: Verify hosted Operations claim provenance and role isolation
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 078_hosted_operations_claim_provenance.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_hosted_operations_claim_provenance.sql
