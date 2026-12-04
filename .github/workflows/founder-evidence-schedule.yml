@@ -99,3 +99,8 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f 044_daily_opportunity_discovery.sql
           psql -X -v ON_ERROR_STOP=1 -f 055_crossref_research_work_types.sql
           psql -X -v ON_ERROR_STOP=1 -f test_crossref_research_work_types.sql
+      - name: Verify approved evidence shares standing execution limits
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 077_shared_evidence_attempt_budget.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_shared_evidence_attempt_budget.sql
