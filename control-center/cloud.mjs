@@ -3,7 +3,7 @@ import {renderFounderApprovalRows,updateFounderApprovalSelection,founderApproval
 import {renderFounderWorkforce} from "./founder-workforce.mjs";
 import {founderCeoStaging} from "./founder-ceo-staging.mjs";
 import {renderFounderInsights} from "./founder-insights.mjs";
-import {cloudClient,evidenceContracts} from "./cloud-core.mjs?v=founder-ceo-staging-1";import config from "./cloud-config.mjs?v=business-evidence-1";import {renderQueue,clearQueue} from "./queue-ui.mjs?v=business-evidence-1";
+import {cloudClient,evidenceContracts} from "./cloud-core.mjs?v=founder-ceo-brief-1";import config from "./cloud-config.mjs?v=business-evidence-1";import {renderQueue,clearQueue} from "./queue-ui.mjs?v=business-evidence-1";
 const $=id=>document.getElementById(id);let client,token="",busy=false,snapshotRole=null;
 const sessionKey="swapnil-ai-labs:founder-session:"+config?.url;
 let expiryTimer;
@@ -217,7 +217,7 @@ $("prepare-acceptance").onsubmit=e=>{
   if($("prepare-acceptance").hidden)return;
   const revision=$("acceptance-revision").value.trim();
   if(!/^[a-f0-9]{40}$/.test(revision))return;
-  const categories=Object.keys(evidenceContracts).filter(category=>!["engineering","research","developer_relations"].includes(category));
+  const categories=Object.keys(evidenceContracts).filter(category=>!["ceo","engineering","research","developer_relations"].includes(category));
   act(async()=>{
     const session=token, failures=[];
     let prepared=0;
@@ -261,6 +261,7 @@ $("evidence-category").onchange=()=>{
   $("engineering-revision").hidden=field==="snapshot";
   $("evidence-input-label").hidden=field==="snapshot";
   $("engineering-revision").required=field!=="snapshot";
+  $("ceo-brief-hint").hidden=$("evidence-category").value!=="ceo";
   $("engineering-revision").value="";
 };
 initFounderShell();enhanceFounderSettings();

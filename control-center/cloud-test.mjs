@@ -114,3 +114,16 @@ assert.deepEqual(intakeCalls.map(x=>x.p_refs),[{doi:"10.1093/mind/lix.236.433"},
 await assert.rejects(()=>intake.submitEvidence(token,"finance",""),/Unsupported/);
 await assert.rejects(()=>intake.submitEvidence(token,"research","https://example.com"),/valid DOI/);
 assert.equal(intakeCalls.length,3);
+
+const ceoRequests=[];
+const ceoApi=cloudClient(c,async(u,o)=>{
+  assert.equal(u,c.url+"/rest/v1/rpc/sal_submit_evidence_job");
+  assert.equal(o.headers.Authorization,"Bearer fixture");
+  ceoRequests.push(JSON.parse(o.body));
+  return {ok:true,status:200,json:async()=>jobId};
+});
+await assert.rejects(ceoApi.submitEvidence(token,"ceo","",{acceptance:true}),/fresh CEO/);
+assert.equal(ceoRequests.length,0,"CEO brief excluded from generic acceptance templates");
+assert.equal(await ceoApi.submitEvidence(token,"ceo","must-not-leave-browser"),jobId);
+assert.match(ceoRequests[0].p_key,/^ceo:\d{4}-\d{2}-\d{2}T\d{2}$/);
+assert.deepEqual(ceoRequests[0],{p_slug:"swapnil-ai-labs",p_category:"ceo",p_key:ceoRequests[0].p_key,p_refs:{snapshot:"workspace"}});

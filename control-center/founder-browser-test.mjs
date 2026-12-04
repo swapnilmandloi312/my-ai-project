@@ -306,6 +306,18 @@ try {
     assert.equal(await page.locator("#founder-ceo-staging").isVisible(),false,"signed-out setting hidden");
     await signIn();
     assert.deepEqual(mutations(),[],"sign-in does not set a policy");
+    const request=await showControl(page,"engineering-evidence");
+    await request.locator("#evidence-category").selectOption("ceo");
+    assert.equal(await request.locator("#engineering-revision").isVisible(),false);
+    assert.equal(await request.locator("#engineering-revision").evaluate(node=>node.required),false);
+    assert.match(await request.locator("#ceo-brief-hint").textContent(),/requires separate approval/);
+    await request.locator("#request-evidence").click();
+    await page.locator("#founder-action-status").getByText(/submitted for separate approval/).waitFor();
+    assert.deepEqual(requests.filter(row=>row.path.endsWith("/sal_submit_evidence_job")).map(row=>row.body),[{
+      p_slug:"swapnil-ai-labs",p_category:"ceo",p_key:"ceo:"+at.toISOString().slice(0,13),p_refs:{snapshot:"workspace"},
+    }]);
+    assert.equal(requests.some(row=>row.path.endsWith("/sal_approve_readonly_evidence_batch")),false,"requesting a CEO brief is not approval");
+    assert.deepEqual(mutations(),[],"requesting a CEO brief does not enable staging");
     const settings=await showControl(page,"founder-ceo-staging");
     assert.match(await settings.textContent(),/Current staging setting is not available here/);
     assert.equal(await settings.locator("#ceo-staging-status").textContent(),"");

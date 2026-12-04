@@ -1,6 +1,7 @@
 export const evidenceContracts=Object.freeze({
   ...Object.fromEntries(["architecture","automation","backend","developer_relations","devops","engineering","frontend","quality","technical_writing"].map(category=>[category,"source_revision"])),
   research:"doi",
+  ceo:"snapshot",
   ...Object.fromEntries(["security","privacy","compliance","it_ops","observability","incident_response","integration"].map(category=>[category,"snapshot"]))
 });
 export function validateConfig(c){if(!c||typeof c.url!=="string"||!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(c.url)||typeof c.key!=="string"||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(c.key))throw Error("Cloud configuration unavailable");return c}
@@ -36,6 +37,7 @@ return this.submitEvidence(token,"engineering",revision);
 },async submitEvidence(token,category,input,{acceptance=false}={}){
 if(!token)throw Error("Sign in first");
 if(!Object.hasOwn(evidenceContracts,category))throw Error("Unsupported evidence category");
+if(category==="ceo"&&acceptance)throw Error("Request a fresh CEO delegation brief separately");
 const field=evidenceContracts[category];
 let value=input;
 if(field==="source_revision"&&!/^[0-9a-f]{40}$/.test(value))throw Error("Enter a full GitHub commit SHA");
