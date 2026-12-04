@@ -92,3 +92,10 @@ jobs:
           for script in 059_scheduled_npm_competitive_evidence.sql 061_developer_docs_manifest_source.sql 064_developer_docs_production_route.sql test_developer_docs_production_route.sql test_scheduled_world_bank_analyses.sql; do
             psql -X -v ON_ERROR_STOP=1 -f "$script"
           done
+      - name: Verify research source eligibility and metadata caveats
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f test_crossref_research_http_fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f 044_daily_opportunity_discovery.sql
+          psql -X -v ON_ERROR_STOP=1 -f 055_crossref_research_work_types.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_crossref_research_work_types.sql
