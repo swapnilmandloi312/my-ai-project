@@ -1,9 +1,10 @@
-import {initFounderShell,founderSession,renderFounderSummary,markFounderRefreshFailed,renderFounderActivity,confirmFounderApproval} from "./founder-shell.mjs";
+import {initFounderShell,founderSession,renderFounderSummary,markFounderRefreshFailed,renderFounderActivity,confirmFounderApproval} from "./founder-shell.mjs?v=founder-ceo-staging-1";
 import {renderFounderApprovalRows,updateFounderApprovalSelection,founderApprovalConfirmation,enhanceFounderSettings} from "./founder-approvals.mjs";
 import {renderFounderWorkforce} from "./founder-workforce.mjs";
+import {founderCeoStaging} from "./founder-ceo-staging.mjs";
 import {renderFounderInsights} from "./founder-insights.mjs";
-import {cloudClient,evidenceContracts} from "./cloud-core.mjs?v=developer-docs-2";import config from "./cloud-config.mjs?v=business-evidence-1";import {renderQueue,clearQueue} from "./queue-ui.mjs?v=business-evidence-1";
-const $=id=>document.getElementById(id);let client,token="",busy=false;
+import {cloudClient,evidenceContracts} from "./cloud-core.mjs?v=founder-ceo-staging-1";import config from "./cloud-config.mjs?v=business-evidence-1";import {renderQueue,clearQueue} from "./queue-ui.mjs?v=business-evidence-1";
+const $=id=>document.getElementById(id);let client,token="",busy=false,snapshotRole=null;
 const sessionKey="swapnil-ai-labs:founder-session:"+config?.url;
 let expiryTimer;
 function expiryOf(value){
@@ -29,7 +30,7 @@ function restore(){
     else sessionStorage.removeItem(sessionKey);
   }catch{}
 }
-function note(s){$("notice").textContent=s}function clear(){token="";clearTimeout(expiryTimer);try{sessionStorage.removeItem(sessionKey)}catch{}$("batch-panel").hidden=true;$("batch-panel").open=false;$("evidence-batch").hidden=true;$("batch-jobs").replaceChildren();$("approve-evidence-batch").disabled=true;$("batch-status").textContent="";$("recurring-evidence").hidden=true;$("recurring-evidence").reset();$("recurring-status").textContent="";$("business-overview").replaceChildren();$("business-status").textContent="";$("agent-inventory").replaceChildren();$("inventory-status").textContent="";$("prepare-acceptance").hidden=true;$("prepare-acceptance").reset();$("prepare-status").textContent="";$("engineering-evidence").hidden=true;$("engineering-evidence").reset();$("evidence-category").onchange?.();$("founder-action-status").textContent="";clearQueue();$("workspace").hidden=true;founderSession(false);$("cloud-tasks").replaceChildren();$("cloud-reports").replaceChildren();$("cloud-deliverables").replaceChildren();$("deliverable-status").textContent="";$("cloud-schedules").replaceChildren();$("schedule-status").textContent=""}function controls(){ $("signin").disabled=busy||!!token||!client;$("refresh-cloud").disabled=busy||!token;$("signout").disabled=busy||!token}
+function note(s){$("notice").textContent=s}function clear(){token="";snapshotRole=null;ceoStaging.reset();clearTimeout(expiryTimer);try{sessionStorage.removeItem(sessionKey)}catch{}$("batch-panel").hidden=true;$("batch-panel").open=false;$("evidence-batch").hidden=true;$("batch-jobs").replaceChildren();$("approve-evidence-batch").disabled=true;$("batch-status").textContent="";$("recurring-evidence").hidden=true;$("recurring-evidence").reset();$("recurring-status").textContent="";$("business-overview").replaceChildren();$("business-status").textContent="";$("agent-inventory").replaceChildren();$("inventory-status").textContent="";$("prepare-acceptance").hidden=true;$("prepare-acceptance").reset();$("prepare-status").textContent="";$("engineering-evidence").hidden=true;$("engineering-evidence").reset();$("evidence-category").onchange?.();$("founder-action-status").textContent="";clearQueue();$("workspace").hidden=true;founderSession(false);$("cloud-tasks").replaceChildren();$("cloud-reports").replaceChildren();$("cloud-deliverables").replaceChildren();$("deliverable-status").textContent="";$("cloud-schedules").replaceChildren();$("schedule-status").textContent=""}function controls(){ $("signin").disabled=busy||!!token||!client;$("refresh-cloud").disabled=busy||!token;$("signout").disabled=busy||!token}
 function render(s){$("workspace-title").textContent=s.workspace+" · "+s.role;$("counts").textContent=s.profiles+" profiles · "+s.paused+" cloud controls paused · "+s.tasks.length+" tasks";for(const [id,rows,format] of [["cloud-tasks",s.tasks,t=>[t.title,t.priority+" · "+t.status]],["cloud-reports",s.reports,r=>[r.source+" · "+r.status,JSON.stringify(r.summary)]]]){const root=$(id);root.replaceChildren();for(const item of rows){const d=document.createElement("article");d.className="gate";const [a,b]=format(item);const h=document.createElement("strong");h.textContent=a;const p=document.createElement("span");p.textContent=b;d.append(h,p);root.append(d)}}$("workspace").hidden=false;founderSession(true)}
 async function renderDeliverables(){
   const root=$("cloud-deliverables");
@@ -122,6 +123,7 @@ async function refresh(){
   const snapshot=await client.snapshot(session);
   if(session!==token)return;
   render(snapshot);
+  snapshotRole=snapshot.role;ceoStaging.sync();
   $("engineering-evidence").hidden=!(config.queueEnabled===true && snapshot.role==="founder");
   $("recurring-evidence").hidden=$("engineering-evidence").hidden;
   $("prepare-acceptance").hidden=$("engineering-evidence").hidden;
@@ -262,6 +264,13 @@ $("evidence-category").onchange=()=>{
   $("engineering-revision").value="";
 };
 initFounderShell();enhanceFounderSettings();
+const ceoStaging=founderCeoStaging({
+  panel:$("founder-ceo-staging"),enable:$("enable-ceo-staging"),disable:$("disable-ceo-staging"),status:$("ceo-staging-status"),
+  context:()=>({token,busy,role:snapshotRole,queueEnabled:config?.queueEnabled}),
+  confirm:(copy,label)=>confirmFounderApproval(copy,{title:label+"?",label,requireDialog:true}),
+  mutate:(session,enabled)=>client.setCeoStaging(session,enabled),
+  run:fn=>act(fn,"ceo-staging-status"),
+});
 try{client=cloudClient(config);note("Sign in with your approved application account.")}catch(e){note(e.message)}
 $("login").addEventListener("submit",e=>{e.preventDefault();act(async()=>{const password=$("password").value;$("password").value="";remember(await client.signIn($("email").value,password));try{note("Authenticated private snapshot loaded.");await refresh()}catch(err){clear();throw err}})});
 $("refresh-cloud").onclick=()=>act(async()=>{note("Private snapshot refreshed.");await refresh()});$("signout").onclick=()=>act(async()=>{try{await client.logout(token);note("Signed out.")}catch{note("Local session cleared; server sign-out could not be confirmed.")}finally{clear()}});restore();controls();

@@ -10,6 +10,12 @@ export function cloudClient(config,fetcher=fetch){const c=validateConfig(config)
  if(!result||["verified_categories","registered_categories","pending_approvals","terminal_failures"].some(k=>!Number.isSafeInteger(result[k])||result[k]<0))
    throw Error("Invalid business overview");
  return result;
+},async setCeoStaging(token,enabled){
+ if(!token)throw Error("Sign in first");
+ if(typeof enabled!=="boolean")throw Error("Choose explicitly whether to enable staging");
+ const saved=await call("/rest/v1/rpc/sal_set_ceo_staging",{p_slug:"swapnil-ai-labs",p_enabled:enabled},token);
+ if(saved!==enabled)throw Error("The requested staging change could not be confirmed");
+ return saved;
 },async pendingEvidence(token){
  if(!token)throw Error("Sign in first");
  const rows=await call("/rest/v1/rpc/sal_pending_evidence_approvals",{p_slug:"swapnil-ai-labs"},token);
