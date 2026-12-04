@@ -31,6 +31,20 @@ class HourlyWorkerDispatchTest(unittest.TestCase):
                 evidence_worker.main()
         self.assertEqual(run.call_count, 3)
 
+    def test_only_scheduled_operations_claims_carry_hosted_provenance(self):
+        for event in ("schedule", "workflow_dispatch"):
+            with self.subTest(event=event), patch.dict(os.environ, {
+                "GITHUB_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": "2", "GITHUB_EVENT_NAME": event,
+            }), patch.object(evidence_worker, "sql", return_value="null") as sql:
+                self.assertEqual(evidence_worker.run_one(operations=True), "idle")
+                if event == "schedule":
+                    sql.assert_called_once_with(
+                        "SELECT coalesce(sal_ops.claim_hosted_operations_evidence(:'run')::text,'null');",
+                        run="123:2",
+                    )
+                else:
+                    sql.assert_called_once_with("SELECT coalesce(sal_ops.claim_operations_evidence_job()::text,'null');")
+
     def test_scheduled_operations_get_first_slot_and_failures_stay_visible(self):
         yaml = WORKFLOW.read_text()
         script = textwrap.dedent(re.split(r"(?m)^\s{8}run: \|\s*\n", yaml, maxsplit=1)[1])
