@@ -3,7 +3,7 @@ BEGIN;
 -- Evidence-only objective: detect changes across already verified runs of
 -- the same pinned public forecast. This never dispatches or grants work.
 CREATE FUNCTION sal_ops.review_model_eval_repeatability(p_slug text)
-RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog SET lock_timeout='250ms' AS $
 DECLARE w uuid; candidate record; report_key text; follow_key text; changed boolean;
  compared int:=0; followups int:=0;
 BEGIN
@@ -45,8 +45,8 @@ BEGIN
   ORDER BY p.verified_at,p.id LIMIT 4
  LOOP
   BEGIN
-   IF NOT sal_ops.verify_forecast_task(candidate.a,candidate.evidence)
-    OR NOT sal_ops.verify_forecast_task(candidate.previous_a,candidate.evidence)
+   IF sal_ops.verify_forecast_task(candidate.a,candidate.evidence) IS DISTINCT FROM true
+    OR sal_ops.verify_forecast_task(candidate.previous_a,candidate.evidence) IS DISTINCT FROM true
    THEN CONTINUE; END IF;
   EXCEPTION WHEN data_exception THEN CONTINUE;
   END;
@@ -91,7 +91,12 @@ DECLARE recovery jsonb; refreshed integer; repeatability jsonb;
 BEGIN
  recovery:=sal_ops.review_company_recovery(p_slug);
  refreshed:=sal_ops.refresh_verified_company_memory(p_slug);
- repeatability:=sal_ops.review_model_eval_repeatability(p_slug);
+ -- The optional observer must not undo already completed recovery or memory.
+ BEGIN
+  repeatability:=sal_ops.review_model_eval_repeatability(p_slug);
+ EXCEPTION WHEN OTHERS THEN
+  repeatability:=jsonb_build_object('status','partial','compared',0,'followups',0,'sqlstate',SQLSTATE);
+ END;
  RETURN jsonb_build_object('recovery',recovery,'memory_categories_updated',refreshed,
    'model_eval_repeatability',repeatability);
 END $$;

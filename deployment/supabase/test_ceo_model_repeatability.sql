@@ -8,6 +8,12 @@ BEGIN
  OR has_function_privilege('anon','sal_ops.review_model_eval_repeatability(text)','EXECUTE')
  THEN RAISE EXCEPTION 'repeatability hook escaped administrator boundary'; END IF;
 
+ -- Fixture cron ticks occur within one transaction; its default event time is
+ -- the transaction start. Set the fixture receipt's claim clock to the tick.
+ UPDATE sal_ops.job_events e SET recorded_at=cr.start_time
+ FROM cron.job_run_details cr
+ WHERE e.workspace_id=w AND e.event='database_scheduled_claim'
+  AND e.detail->>'run_id'=cr.runid::text AND e.recorded_at<cr.start_time;
  outcome:=sal_ops.run_company_recovery_and_memory('test-workspace')->'model_eval_repeatability';
  IF outcome->>'compared'<>'1' OR outcome->>'followups'<>'0'
  THEN RAISE EXCEPTION 'stable pair did not produce one checkpoint and zero work: %',outcome; END IF;
@@ -27,6 +33,10 @@ BEGIN
  IF sal_ops.run_database_evidence_fallback('test-workspace')<>1
  THEN RAISE EXCEPTION 'fixture source revision did not run'; END IF;
  UPDATE cron.job_run_details SET status='succeeded',end_time=clock_timestamp() WHERE runid=323;
+ UPDATE sal_ops.job_events e SET recorded_at=cr.start_time
+ FROM cron.job_run_details cr
+ WHERE e.workspace_id=w AND e.event='database_scheduled_claim'
+  AND e.detail->>'run_id'=cr.runid::text AND cr.runid=323 AND e.recorded_at<cr.start_time;
  UPDATE sal_ops.job_limits SET stopped=true WHERE workspace_id=w;
  IF sal_ops.review_model_eval_repeatability('test-workspace')->>'status'<>'blocked'
  THEN RAISE EXCEPTION 'stop did not block repeatability review'; END IF;
@@ -48,4 +58,23 @@ BEGIN
  IF outcome->>'compared'<>'0' OR outcome->>'followups'<>'0'
  THEN RAISE EXCEPTION 'repeatability hook replayed existing work: %',outcome; END IF;
 END $$;
+-- This forced optional observer failure is inside the same disposable test.
+CREATE OR REPLACE FUNCTION sal_ops.review_model_eval_repeatability(p_slug text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $
+BEGIN
+ RAISE EXCEPTION USING ERRCODE='22023', MESSAGE='fixture opaque observer error';
+END $;
+DO $
+DECLARE w constant uuid:='11111111-1111-1111-1111-111111111111'; result jsonb;
+BEGIN
+ DELETE FROM sal_ops.verified_company_memory WHERE workspace_id=w;
+ result:=sal_ops.run_company_recovery_and_memory('test-workspace');
+ IF result#>>'{recovery,status}' IS DISTINCT FROM 'evaluated'
+  OR coalesce((result->>'memory_categories_updated')::int,0)<=0
+  OR result#>>'{model_eval_repeatability,status}' IS DISTINCT FROM 'partial'
+  OR result#>>'{model_eval_repeatability,sqlstate}' IS DISTINCT FROM '22023'
+  OR result::text LIKE '%fixture opaque observer error%'
+  OR NOT EXISTS(SELECT FROM sal_ops.verified_company_memory WHERE workspace_id=w AND category='model_eval')
+ THEN RAISE EXCEPTION 'optional observer failure degraded core recovery/memory or leaked message'; END IF;
+END $;
 ROLLBACK;
