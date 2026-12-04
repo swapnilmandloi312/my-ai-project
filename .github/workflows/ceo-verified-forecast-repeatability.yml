@@ -1,0 +1,67 @@
+name: CEO verified forecast repeatability
+on:
+  pull_request:
+    paths:
+      - 'deployment/supabase/**'
+      - '.github/workflows/ceo-verified-forecast-repeatability.yml'
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: synthetic-ci-only
+          POSTGRES_DB: sal_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: synthetic-ci-only
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGDATABASE: sal_test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Verify approvals, dependency gates and idempotent job materialization
+        run: |
+          cd deployment/supabase
+          for script in test_bootstrap.sql test_queue_fixture.sql 002_synthetic_job_queue.sql test_health_fixture.sql 003_hourly_runtime_health.sql 004_scoped_hourly_worker.sql 006_agent_deliverables.sql 007_leased_evidence_jobs.sql 008_github_evidence_claim.sql 010_founder_evidence_schedules.sql test_founder_evidence_schedules.sql 012_recurring_evidence_approval.sql 030_standing_authorization_audit.sql 032_enforce_recurring_evidence_authority.sql test_recurring_evidence_approval.sql 014_readonly_batch_approval.sql 015_pending_evidence_approvals.sql test_readonly_batch_approval.sql test_standing_authorization_audit.sql 005_private_spend_gate.sql 033_scoped_service_evidence_policy.sql 034_hosted_evidence_checkpoints.sql 035_production_activation_controller.sql 036_company_work_supervisor.sql 047_service_rolling_budget.sql test_scoped_service_evidence_policy.sql; do
+            psql -X -v ON_ERROR_STOP=1 -f "$script"
+          done
+      - name: Verify public-source adapter boundaries and grants
+        run: |
+          cd deployment/supabase
+          for script in 011_scoped_operations_evidence.sql 013_crossref_research_evidence.sql 018_world_bank_market_evidence.sql 021_npm_competitive_evidence.sql 022_world_bank_data_quality.sql 028_world_bank_model_evaluation.sql 040_database_scheduled_evidence_fallback.sql 042_extend_fallback_to_all_git_categories.sql 049_extend_fallback_to_public_data.sql 051_defer_saturated_service_dispatch.sql test_public_scheduled_evidence.sql; do
+            psql -X -v ON_ERROR_STOP=1 -f "$script"
+          done
+          psql -X -v ON_ERROR_STOP=1 -f test_ceo_dependency_checkpoints.sql
+      - name: Verify independently scheduled forecast closes only an eligible CEO task
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 054_scheduled_world_bank_analyses.sql
+          psql -X -v ON_ERROR_STOP=1 -f 038_reconcile_company_task_outputs.sql
+          psql -X -v ON_ERROR_STOP=1 -f 071_scheduled_ceo_task_acceptance.sql
+          { sed '/^ROLLBACK;$/d' test_scheduled_world_bank_analyses.sql; cat test_scheduled_ceo_task_acceptance.sql; } | psql -X -v ON_ERROR_STOP=1
+
+      - name: Verify evidence-only repeatability and bounded follow-on review
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 053_verified_company_memory.sql
+          psql -X -v ON_ERROR_STOP=1 -f 076_ceo_model_repeatability.sql
+          python3 - <<'PY' | psql -X -v ON_ERROR_STOP=1
+          from pathlib import Path
+          forecast = Path("test_scheduled_world_bank_analyses.sql").read_text()
+          forecast = forecast.replace("(year-fixture.first_year)*2)", "(year-fixture.first_year)*2+CASE WHEN current_setting('sal_test.forecast_revision',true)='revised' AND year=2017 THEN 1 ELSE 0 END)")
+          print(forecast.split("ROLLBACK;")[0])
+          print(Path("test_scheduled_ceo_task_acceptance.sql").read_text().split("ROLLBACK;")[0])
+          print(Path("test_ceo_model_repeatability.sql").read_text())
+          PY
