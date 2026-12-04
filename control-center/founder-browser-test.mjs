@@ -125,6 +125,13 @@ async function withFixture(width, role, run) {
         case "sal_submit_evidence_job":
           if (role!=="founder") {networkErrors.push("Non-founder submitted evidence");return respond(route,{},403);}
           return respond(route,uuid(110));
+        case "sal_set_ceo_staging":
+          if (role!=="founder" || body.p_slug!=="swapnil-ai-labs" || typeof body.p_enabled!=="boolean" ||
+              Object.keys(body).sort().join(",")!=="p_enabled,p_slug") {
+            networkErrors.push("Unexpected staging settings actor/payload");
+            return respond(route,{},403);
+          }
+          return respond(route,body.p_enabled);
         case "sal_agent_deliverable_index":
           return respond(route,[{job_id:uuid(101),category:"engineering",tool:"git_revision",stored_at:at.toISOString()}]);
         case "sal_evidence_schedule_index":
@@ -293,13 +300,54 @@ try {
     assert.equal(await page.locator("#workspace").isVisible(),false,"signed-out session remains private");
     console.log("PASS founder approval dismissal/confirmation, request isolation, reload and sign-out (fixture)");
   });
+  await withFixture(390,"founder",async ({page,goto,signIn,requests,dialogs})=>{
+    const mutations=()=>requests.filter(row=>row.path.endsWith("/sal_set_ceo_staging")).map(row=>row.body);
+    await goto();
+    assert.equal(await page.locator("#founder-ceo-staging").isVisible(),false,"signed-out setting hidden");
+    await signIn();
+    assert.deepEqual(mutations(),[],"sign-in does not set a policy");
+    const settings=await showControl(page,"founder-ceo-staging");
+    assert.match(await settings.textContent(),/Current staging setting is not available here/);
+    assert.equal(await settings.locator("#ceo-staging-status").textContent(),"");
+    assert.deepEqual(mutations(),[],"viewing settings does not set a policy");
+    const enable=settings.getByRole("button",{name:"Enable bounded staging",exact:true});
+    const disable=settings.getByRole("button",{name:"Disable bounded staging",exact:true});
+    await enable.click();
+    const enabling=page.getByRole("dialog",{name:"Enable bounded staging?"});
+    await enabling.waitFor({state:"visible"});
+    assert.equal(await page.evaluate(()=>document.activeElement.id),"founder-cancel-approval");
+    assert.equal(await enabling.evaluate(el=>el.returnValue),"cancel");
+    assert.deepEqual(mutations(),[],"opening modal does not set a policy");
+    await page.keyboard.press("Escape");
+    await enabling.waitFor({state:"hidden"});
+    assert.deepEqual(mutations(),[],"Escape does not set a policy");
+    await enable.click();
+    await enabling.getByRole("button",{name:"Enable bounded staging",exact:true}).click();
+    await settings.getByText("Last confirmed change: bounded staging enabled.",{exact:false}).waitFor();
+    assert.deepEqual(mutations(),[{p_slug:"swapnil-ai-labs",p_enabled:true}]);
+    await disable.click();
+    const disabling=page.getByRole("dialog",{name:"Disable bounded staging?"});
+    await disabling.waitFor({state:"visible"});
+    assert.equal(mutations().length,1,"opening disable modal does not revoke staging");
+    await disabling.getByRole("button",{name:"Disable bounded staging",exact:true}).click();
+    await settings.getByText("Last confirmed change: bounded staging disabled.",{exact:false}).waitFor();
+    assert.deepEqual(mutations(),[
+      {p_slug:"swapnil-ai-labs",p_enabled:true},{p_slug:"swapnil-ai-labs",p_enabled:false},
+    ]);
+    assert.deepEqual(dialogs,[],"uses the accessible application modal, not native confirm");
+    console.log("PASS founder explicit, cancel-by-default CEO staging setting (fixture)");
+  });
   await withFixture(1024,"operator",async ({page,goto,signIn,requests})=>{
     await goto();
     await signIn();
-    for (const id of ["batch-panel","engineering-evidence","recurring-evidence","job-founder"]) {
+    for (const id of ["batch-panel","engineering-evidence","recurring-evidence","job-founder","founder-ceo-staging"]) {
       assert.equal(await page.locator("#"+id).evaluate(el=>el.hidden),true,"operator cannot access "+id);
     }
     assert.equal(requests.some(row=>row.path.endsWith("/sal_pending_evidence_approvals")),false);
+    await page.locator('#founder-tabs [data-founder-tab="settings"]').click();
+    assert.equal(await page.locator("#founder-ceo-staging").isVisible(),false);
+    assert.equal(await page.locator("#enable-ceo-staging").isEnabled(),false);
+    assert.equal(requests.some(row=>row.path.endsWith("/sal_set_ceo_staging")),false);
     console.log("PASS operator cannot access founder approval and runtime controls (fixture)");
   });
 } finally {
