@@ -7,12 +7,12 @@ WHERE workspace_id='11111111-1111-1111-1111-111111111111';
 UPDATE sal_ops.agent_controls SET paused=false
 WHERE workspace_id='11111111-1111-1111-1111-111111111111' AND category='engineering';
 INSERT INTO sal_ops.activation_envelopes(workspace_id,eligible_categories,expires_at,max_total_attempts)
-VALUES('11111111-1111-1111-1111-111111111111',ARRAY['engineering'],now()+interval '1 day',8);
+VALUES('11111111-1111-1111-1111-111111111111',ARRAY['engineering','quality'],now()+interval '1 day',8);
 INSERT INTO sal_ops.service_rolling_budgets(workspace_id,hourly_limit,daily_limit,concurrency_limit,expires_at)
 VALUES('11111111-1111-1111-1111-111111111111',1,2,1,now()+interval '1 day');
 INSERT INTO sal_ops.service_renewal_policies
  (workspace_id,eligible_categories,not_before,authorized_until,weekly_limit,hourly_limit,daily_limit,concurrency_limit)
-VALUES('11111111-1111-1111-1111-111111111111',ARRAY['engineering'],now()-interval '1 day',
+VALUES('11111111-1111-1111-1111-111111111111',ARRAY['engineering','quality'],now()-interval '1 day',
  now()+interval '1 day',3,1,2,1);
 INSERT INTO sal_ops.jobs(workspace_id,category,request_key,requested_by,approved_by,evidence,delivery_tool,state,created_at)
 SELECT '11111111-1111-1111-1111-111111111111','engineering','shared-budget-'||n,
