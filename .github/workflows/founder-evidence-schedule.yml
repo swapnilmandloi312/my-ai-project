@@ -109,3 +109,8 @@ jobs:
           cd deployment/supabase
           psql -X -v ON_ERROR_STOP=1 -f 078_hosted_operations_claim_provenance.sql
           psql -X -v ON_ERROR_STOP=1 -f test_hosted_operations_claim_provenance.sql
+      - name: Verify approved Operations headroom survives recurring fallback
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 079_reserve_approved_operations_headroom.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_reserve_approved_operations_headroom.sql
