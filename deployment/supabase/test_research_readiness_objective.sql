@@ -14,6 +14,8 @@ CREATE TABLE sal_ops.job_events(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY K
 CREATE TABLE sal_ops.job_limits(workspace_id uuid PRIMARY KEY,stopped boolean);
 CREATE TABLE sal_ops.activation_envelopes(workspace_id uuid PRIMARY KEY,eligible_categories text[],
  expires_at timestamptz,revoked_at timestamptz);
+CREATE TABLE sal_ops.service_renewal_policies(workspace_id uuid PRIMARY KEY,eligible_categories text[],
+ not_before timestamptz,authorized_until timestamptz,revoked_at timestamptz);
 CREATE TABLE sal_ops.spend_limits(workspace_id uuid PRIMARY KEY,cap_microusd bigint,
  reserved_microusd bigint,settled_microusd bigint);
 CREATE TABLE sal_ops.agent_controls(workspace_id uuid,category text,paused boolean,PRIMARY KEY(workspace_id,category));
@@ -78,6 +80,9 @@ BEGIN
   (w,ARRAY['research','market_research'],clock_timestamp()+interval '1 day',NULL),
   (other,ARRAY['research','market_research'],clock_timestamp()+interval '1 day',NULL);
  INSERT INTO sal_ops.spend_limits VALUES(w,0,0,0),(other,0,0,0);
+ INSERT INTO sal_ops.service_renewal_policies
+ SELECT id,ARRAY['research','market_research'],clock_timestamp()-interval '1 day',clock_timestamp()+interval '1 day',NULL
+ FROM sal_ops.workspaces;
  INSERT INTO sal_ops.agent_controls VALUES(w,'research',false),(w,'market_research',false),(w,'ceo',true),
   (other,'research',false),(other,'market_research',false);
  INSERT INTO sal_ops.jobs(workspace_id,category,delivery_tool,state,evidence,approved_by)
@@ -99,6 +104,10 @@ BEGIN
  UPDATE sal_ops.activation_envelopes SET eligible_categories=ARRAY['research','market_research'] WHERE workspace_id=w;
 
  old:=sal_ops.fixture_claim(w,'research',1,true,true);
+ UPDATE sal_ops.service_renewal_policies SET revoked_at=clock_timestamp() WHERE workspace_id=w;
+ PERFORM sal_ops.run_research_readiness_objective('test');
+ IF EXISTS(SELECT FROM sal_ops.tasks) THEN RAISE EXCEPTION 'revoked standing authorization created an objective'; END IF;
+ UPDATE sal_ops.service_renewal_policies SET revoked_at=NULL WHERE workspace_id=w;
  UPDATE sal_ops.service_evidence_policies SET revoked_at=clock_timestamp() WHERE workspace_id=w;
  PERFORM sal_ops.run_research_readiness_objective('test');
  IF EXISTS(SELECT FROM sal_ops.tasks) THEN RAISE EXCEPTION 'revoked template created an objective'; END IF;

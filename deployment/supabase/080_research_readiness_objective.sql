@@ -79,8 +79,11 @@ BEGIN
  -- The claim trigger still requires a current grant from the real scheduler.
  IF EXISTS (
   SELECT FROM sal_ops.activation_envelopes e JOIN sal_ops.spend_limits s USING(workspace_id)
+  JOIN sal_ops.service_renewal_policies sr USING(workspace_id)
   WHERE e.workspace_id=w AND e.revoked_at IS NULL AND e.expires_at>stamp
    AND ARRAY['research','market_research'] <@ e.eligible_categories
+   AND e.eligible_categories <@ sr.eligible_categories
+   AND sr.revoked_at IS NULL AND stamp>=sr.not_before AND stamp<sr.authorized_until
    AND (s.cap_microusd,s.reserved_microusd,s.settled_microusd)=(0,0,0)
  ) AND NOT EXISTS (
   SELECT FROM sal_ops.research_readiness_inputs() i
