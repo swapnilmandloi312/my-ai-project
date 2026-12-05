@@ -94,19 +94,27 @@ jobs:
             env -u SAL_GITHUB_READ_TOKEN python3 -m swapnil_ai_labs.evidence_worker --developer-docs --batch 1
           elif [[ "$EVENT_NAME" == schedule && ( "$EVIDENCE_HOURLY" == true || "$OPERATIONS_HOURLY" == true ) ]]; then
             batch=4
+            failed=0
             if [[ "$EVIDENCE_HOURLY" == true && "$OPERATIONS_HOURLY" == true ]]; then
               batch=2
             fi
-            if [[ "$EVIDENCE_HOURLY" == true ]]; then
-              if [[ "$EVIDENCE_SCHEDULES" == true ]]; then
-                psql -X -qAt -v ON_ERROR_STOP=1 -c 'SELECT sal_ops.materialize_github_evidence_schedules()' >/dev/null
-              fi
-              python3 -m swapnil_ai_labs.evidence_worker --public-github --batch "$batch"
-            fi
             if [[ "$OPERATIONS_HOURLY" == true ]]; then
-              env -u SAL_GITHUB_READ_TOKEN python3 -m swapnil_ai_labs.evidence_worker --operations --batch "$batch"
-              bash deployment/github/stage-ceo-assignments.sh
+              env -u SAL_GITHUB_READ_TOKEN python3 -m swapnil_ai_labs.evidence_worker --operations --batch "$batch" || failed=1
+              bash deployment/github/stage-ceo-assignments.sh || failed=1
             fi
+            if [[ "$EVIDENCE_HOURLY" == true ]]; then
+              evidence_ready=true
+              if [[ "$EVIDENCE_SCHEDULES" == true ]]; then
+                if ! psql -X -qAt -v ON_ERROR_STOP=1 -c 'SELECT sal_ops.materialize_github_evidence_schedules()' >/dev/null; then
+                  evidence_ready=false
+                  failed=1
+                fi
+              fi
+              if [[ "$evidence_ready" == true ]]; then
+                python3 -m swapnil_ai_labs.evidence_worker --public-github --batch "$batch" || failed=1
+              fi
+            fi
+            exit "$failed"
           else
             unset SAL_GITHUB_READ_TOKEN
             python3 -m swapnil_ai_labs.cloud_worker --scoped --batch 20 --record-run "$GITHUB_RUN_ID:$GITHUB_RUN_ATTEMPT"

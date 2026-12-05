@@ -99,6 +99,11 @@ def run_one(checkout=None, *, public_github=False, operations=False, crossref=Fa
             "SELECT coalesce(sal_ops.claim_hosted_github_evidence(:'run', :'event')::text,'null');",
             run=f"{run_id}:{attempt}", event=event,
         )
+    elif operations and run_id and attempt and event == "schedule":
+        raw = sql(
+            "SELECT coalesce(sal_ops.claim_hosted_operations_evidence(:'run')::text,'null');",
+            run=f"{run_id}:{attempt}",
+        )
     else:
         raw = sql(claim)
     job = json.loads(raw)

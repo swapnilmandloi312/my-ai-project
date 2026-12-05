@@ -2,7 +2,7 @@ name: CEO scheduled research objective
 on:
   pull_request:
     paths:
-      - 'deployment/supabase/077_research_readiness_objective.sql'
+      - 'deployment/supabase/080_research_readiness_objective.sql'
       - 'deployment/supabase/test_research_readiness_objective.sql'
       - '.github/workflows/ceo-research-readiness-objective.yml'
 permissions:
@@ -29,7 +29,7 @@ jobs:
       PGUSER: postgres
       PGDATABASE: sal_test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
       - name: Verify claim-time assignment, independent review and a later follow-up

@@ -34,9 +34,14 @@ BEGIN
    ON (i.category,i.delivery_tool,i.evidence)=(j.category,j.delivery_tool,j.evidence)
  JOIN sal_ops.tasks t ON (t.workspace_id,t.category)=(j.workspace_id,j.category)
  JOIN sal_ops.service_evidence_policies p ON p.workspace_id=j.workspace_id AND p.id=j.service_policy_id
+ JOIN sal_ops.jobs template ON (template.workspace_id,template.id)=(p.workspace_id,p.template_id)
+  AND (template.category,template.delivery_tool,template.evidence)=(j.category,j.delivery_tool,j.evidence)
  JOIN cron.job_run_details r ON r.runid::text=NEW.detail->>'run_id'
  JOIN cron.job c ON c.jobid=r.jobid AND c.jobname='swapnil-ai-labs-database-evidence-fallback' AND c.active
  WHERE (j.workspace_id,j.id)=(NEW.workspace_id,NEW.job_id) AND j.state='running'
+  AND j.request_key='db-cron:'||r.runid||':'||j.category AND j.lease_until>clock_timestamp()
+  AND j.approved_by IS NULL AND template.state='succeeded' AND template.approved_by IS NOT NULL
+  AND EXISTS (SELECT FROM sal_ops.agent_controls a WHERE a.workspace_id=j.workspace_id AND a.category='ceo' AND NOT a.paused)
   AND t.task_id IN ('ceo-readiness-citation','ceo-readiness-market','ceo-readiness-market-refresh')
   AND t.status='pending' AND t.updated_at<NEW.recorded_at
   AND p.controller_grant AND p.revoked_at IS NULL AND p.expires_at>clock_timestamp()
@@ -59,15 +64,19 @@ CREATE TRIGGER research_readiness_claim_link
  EXECUTE FUNCTION sal_ops.link_research_readiness_claim();
 
 CREATE FUNCTION sal_ops.run_research_readiness_objective(p_slug text)
-RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog SET lock_timeout='250ms' AS $$
 DECLARE w uuid; claim record; citation record; market record; prior_market record;
  facts jsonb; brief jsonb; stamp timestamptz:=clock_timestamp(); added int:=0; reviewed int:=0;
 BEGIN
  SELECT id INTO STRICT w FROM sal_ops.workspaces WHERE slug=p_slug;
  PERFORM 1 FROM sal_ops.job_limits WHERE workspace_id=w AND NOT stopped FOR UPDATE;
  IF NOT FOUND THEN RETURN jsonb_build_object('status','stopped'); END IF;
+ IF NOT EXISTS(SELECT FROM sal_ops.agent_controls WHERE workspace_id=w AND category='ceo' AND NOT paused)
+ THEN RETURN jsonb_build_object('status','paused'); END IF;
 
- -- Require reviewed, currently permitted templates before generating work.
+ -- Plan only against approved templates under the live standing envelope.
+ -- Short controller grants need not overlap: assignment gives no permission.
+ -- The claim trigger still requires a current grant from the real scheduler.
  IF EXISTS (
   SELECT FROM sal_ops.activation_envelopes e JOIN sal_ops.spend_limits s USING(workspace_id)
   WHERE e.workspace_id=w AND e.revoked_at IS NULL AND e.expires_at>stamp
@@ -76,11 +85,16 @@ BEGIN
  ) AND NOT EXISTS (
   SELECT FROM sal_ops.research_readiness_inputs() i
   WHERE NOT EXISTS (
-   SELECT FROM sal_ops.service_evidence_policies p
-   JOIN sal_ops.jobs j ON (j.workspace_id,j.id)=(p.workspace_id,p.template_id)
+   SELECT FROM sal_ops.jobs j
    JOIN sal_ops.agent_controls a ON (a.workspace_id,a.category)=(j.workspace_id,j.category)
-   WHERE p.workspace_id=w AND p.controller_grant AND p.revoked_at IS NULL AND p.expires_at>stamp
-    AND j.state='succeeded' AND j.approved_by IS NOT NULL AND NOT a.paused
+   JOIN LATERAL (
+    SELECT p.controller_grant,p.revoked_at
+    FROM sal_ops.service_evidence_policies p
+    JOIN sal_ops.jobs prior ON (prior.workspace_id,prior.id)=(p.workspace_id,p.template_id)
+    WHERE p.workspace_id=w AND prior.category=j.category
+    ORDER BY p.expires_at DESC,p.id DESC LIMIT 1
+   ) last_policy ON last_policy.controller_grant AND last_policy.revoked_at IS NULL
+   WHERE j.workspace_id=w AND j.state='succeeded' AND j.approved_by IS NOT NULL AND NOT a.paused
     AND (i.category,i.delivery_tool,i.evidence)=(j.category,j.delivery_tool,j.evidence)
   )
  ) THEN
@@ -109,7 +123,9 @@ BEGIN
    AND j.state='succeeded' AND v.provenance='database_schedule' AND d.tool=j.delivery_tool
    AND j.service_policy_id IS NOT NULL AND d.body->'recorded_evidence'=j.evidence
    AND e.event='database_scheduled_claim' AND e.detail->>'lease'=d.commit_lease::text
-   AND e.recorded_at>t.updated_at AND v.verified_at BETWEEN d.stored_at AND stamp
+   AND e.detail->>'policy_id'=j.service_policy_id::text
+   AND e.recorded_at>t.updated_at AND e.recorded_at<=d.stored_at
+   AND v.verified_at BETWEEN d.stored_at AND stamp
    AND v.run_id='9'||lpad(e.detail->>'run_id',18,'0')||':1'
    AND (t.task_id<>'ceo-readiness-market-refresh' OR EXISTS (
     SELECT FROM sal_ops.company_task_reviews prior

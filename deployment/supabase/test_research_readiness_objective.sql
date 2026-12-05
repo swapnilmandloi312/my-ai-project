@@ -8,7 +8,7 @@ CREATE SCHEMA sal_ops;
 CREATE SCHEMA cron;
 CREATE TABLE sal_ops.workspaces(id uuid PRIMARY KEY,slug text UNIQUE NOT NULL);
 CREATE TABLE sal_ops.jobs(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),workspace_id uuid,category text,
- delivery_tool text,state text,evidence jsonb,approved_by uuid,service_policy_id uuid,lease_id uuid);
+ delivery_tool text,state text,evidence jsonb,approved_by uuid,service_policy_id uuid,lease_id uuid,request_key text,lease_until timestamptz);
 CREATE TABLE sal_ops.job_events(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,workspace_id uuid,job_id uuid,
  event text,detail jsonb,recorded_at timestamptz DEFAULT clock_timestamp());
 CREATE TABLE sal_ops.job_limits(workspace_id uuid PRIMARY KEY,stopped boolean);
@@ -37,7 +37,7 @@ CREATE FUNCTION sal_ops.review_company_recovery(text) RETURNS jsonb LANGUAGE sql
 CREATE FUNCTION sal_ops.refresh_verified_company_memory(text) RETURNS integer LANGUAGE sql AS $$ SELECT 1 $$;
 CREATE FUNCTION sal_ops.review_model_eval_repeatability(text) RETURNS jsonb LANGUAGE sql AS $$ SELECT '{"retained":true}'::jsonb $$;
 CREATE FUNCTION sal_ops.run_company_recovery_and_memory(text) RETURNS jsonb LANGUAGE sql AS $$ SELECT '{}'::jsonb $$;
-\ir 077_research_readiness_objective.sql
+\ir 080_research_readiness_objective.sql
 
 CREATE FUNCTION sal_ops.fixture_claim(w uuid, role text, cron_run integer, same_scheduler boolean, with_receipt boolean)
 RETURNS uuid LANGUAGE plpgsql AS $$
@@ -48,8 +48,8 @@ BEGIN
  WHERE p.workspace_id=w AND t.category=role;
  INSERT INTO cron.job_run_details VALUES (cron_run,1,'running',CASE WHEN same_scheduler THEN pg_backend_pid() ELSE 0 END,session_user)
  ON CONFLICT (runid) DO UPDATE SET status='running',job_pid=excluded.job_pid;
- INSERT INTO sal_ops.jobs(workspace_id,category,delivery_tool,state,evidence,service_policy_id,lease_id)
- VALUES(w,i.category,i.delivery_tool,'running',i.evidence,policy,lease) RETURNING id INTO j;
+ INSERT INTO sal_ops.jobs(workspace_id,category,delivery_tool,state,evidence,service_policy_id,lease_id,request_key,lease_until)
+ VALUES(w,i.category,i.delivery_tool,'running',i.evidence,policy,lease,'db-cron:'||cron_run||':'||role,clock_timestamp()+interval '1 minute') RETURNING id INTO j;
  INSERT INTO sal_ops.job_events(workspace_id,job_id,event,detail)
  VALUES(w,j,'database_scheduled_claim',jsonb_build_object('run_id',cron_run,'lease',lease,'policy_id',policy));
  UPDATE sal_ops.jobs SET state='succeeded',lease_id=NULL WHERE id=j;
@@ -78,7 +78,7 @@ BEGIN
   (w,ARRAY['research','market_research'],clock_timestamp()+interval '1 day',NULL),
   (other,ARRAY['research','market_research'],clock_timestamp()+interval '1 day',NULL);
  INSERT INTO sal_ops.spend_limits VALUES(w,0,0,0),(other,0,0,0);
- INSERT INTO sal_ops.agent_controls VALUES(w,'research',false),(w,'market_research',false),
+ INSERT INTO sal_ops.agent_controls VALUES(w,'research',false),(w,'market_research',false),(w,'ceo',true),
   (other,'research',false),(other,'market_research',false);
  INSERT INTO sal_ops.jobs(workspace_id,category,delivery_tool,state,evidence,approved_by)
  SELECT s.id,i.category,i.delivery_tool,'succeeded',i.evidence,actor
@@ -90,12 +90,20 @@ BEGIN
  IF (sal_ops.run_research_readiness_objective('test')->>'status')<>'stopped' OR EXISTS(SELECT FROM sal_ops.tasks)
  THEN RAISE EXCEPTION 'objective writes under stop'; END IF;
  UPDATE sal_ops.job_limits SET stopped=false WHERE workspace_id=w;
+ IF (sal_ops.run_research_readiness_objective('test')->>'status')<>'paused' OR EXISTS(SELECT FROM sal_ops.tasks)
+ THEN RAISE EXCEPTION 'paused CEO created objective'; END IF;
+ UPDATE sal_ops.agent_controls SET paused=false WHERE workspace_id=w AND category='ceo';
  UPDATE sal_ops.activation_envelopes SET eligible_categories=ARRAY['research'] WHERE workspace_id=w;
  PERFORM sal_ops.run_research_readiness_objective('test');
  IF EXISTS(SELECT FROM sal_ops.tasks) THEN RAISE EXCEPTION 'partial scope created objective'; END IF;
  UPDATE sal_ops.activation_envelopes SET eligible_categories=ARRAY['research','market_research'] WHERE workspace_id=w;
 
  old:=sal_ops.fixture_claim(w,'research',1,true,true);
+ UPDATE sal_ops.service_evidence_policies SET revoked_at=clock_timestamp() WHERE workspace_id=w;
+ PERFORM sal_ops.run_research_readiness_objective('test');
+ IF EXISTS(SELECT FROM sal_ops.tasks) THEN RAISE EXCEPTION 'revoked template created an objective'; END IF;
+ UPDATE sal_ops.service_evidence_policies SET revoked_at=NULL,expires_at=clock_timestamp()-interval '1 hour'
+ WHERE workspace_id=w;
  r:=sal_ops.run_company_recovery_and_memory('test');
  IF r->'research_readiness'->>'tasks_created'<>'3' OR r->'recovery'->>'tested'<>'true'
   OR r->>'memory_categories_updated'<>'1' OR r->'model_eval_repeatability'->>'retained'<>'true' THEN RAISE EXCEPTION 'objective planning displaced existing cycle'; END IF;
@@ -103,6 +111,8 @@ BEGIN
   OR EXISTS(SELECT FROM sal_ops.company_task_reviews) THEN RAISE EXCEPTION 'historical receipt attached'; END IF;
 
  unrelated:=sal_ops.fixture_claim(other,'research',2,true,true);
+ IF EXISTS(SELECT FROM sal_ops.research_readiness_claims) THEN RAISE EXCEPTION 'expired grant accepted a claim'; END IF;
+ UPDATE sal_ops.service_evidence_policies SET expires_at=clock_timestamp()+interval '1 hour' WHERE workspace_id=w;
  unsigned:=sal_ops.fixture_claim(w,'research',3,false,true);
  research:=sal_ops.fixture_claim(w,'research',4,true,false);
  market:=sal_ops.fixture_claim(w,'market_research',4,true,true);
