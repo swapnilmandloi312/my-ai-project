@@ -112,5 +112,35 @@ jobs:
       - name: Verify approved Operations headroom survives recurring fallback
         run: |
           cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 017_ceo_auto_staging.sql
           psql -X -v ON_ERROR_STOP=1 -f 079_reserve_approved_operations_headroom.sql
           psql -X -v ON_ERROR_STOP=1 -f test_reserve_approved_operations_headroom.sql
+      - name: Install and smoke-test the CEO objective after the shared budget migrations
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 038_reconcile_company_task_outputs.sql
+          psql -X -v ON_ERROR_STOP=1 -f 071_scheduled_ceo_task_acceptance.sql
+          psql -X -v ON_ERROR_STOP=1 -f 076_ceo_model_repeatability.sql
+          psql -X -v ON_ERROR_STOP=1 -f 080_research_readiness_objective.sql
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          BEGIN;
+          UPDATE sal_ops.job_limits SET stopped=true WHERE workspace_id=(
+            SELECT id FROM sal_ops.workspaces WHERE slug='test-workspace'
+          );
+          DO $$
+          DECLARE outcome jsonb;
+          BEGIN
+            outcome := sal_ops.run_company_recovery_and_memory('test-workspace');
+            IF outcome->'research_readiness'->>'status' IS DISTINCT FROM 'stopped'
+               OR outcome->'model_eval_repeatability'->>'status' IS DISTINCT FROM 'blocked'
+               OR NOT outcome ? 'recovery'
+               OR to_regprocedure('sal_ops.claim_hosted_operations_evidence(text)') IS NULL
+               OR to_regprocedure('sal_ops.database_evidence_dispatch_headroom(uuid,timestamp with time zone)') IS NULL
+               OR has_function_privilege('sal_hourly_worker','sal_ops.run_research_readiness_objective(text)','EXECUTE')
+            THEN RAISE EXCEPTION 'combined scheduled evidence/CEO migration smoke test failed: %', outcome;
+            END IF;
+          END $$;
+          ROLLBACK;
+          SQL
+      - name: Verify cross-agent scheduling, independent verification and follow-on work
+        run: psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_research_readiness_integration.sql
