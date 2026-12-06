@@ -142,5 +142,10 @@ jobs:
           END $$;
           ROLLBACK;
           SQL
+      - name: Route hosted Git claims without consuming an earlier public-data grant
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 081_hosted_git_evidence_route.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_hosted_git_evidence_route.sql
       - name: Verify cross-agent scheduling, independent verification and follow-on work
         run: psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_research_readiness_integration.sql
