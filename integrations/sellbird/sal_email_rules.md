@@ -1,0 +1,4 @@
+# Swapnil AI Labs writer rules
+Only write to a named, currently verified decision-maker using an exact work email published by a first-party source. Never infer or generate an address pattern; exclude generic aliases. A public address is not proof of mailbox deliverability or permission.
+Use 40–65 words before signature and opt-out. Start with a sourced company-specific observation, explain the relevant workflow input, handoff and outcome, then ask one simple question. Do not fabricate problems, ROI, demos, revenue, client results or test outcomes. No GitHub links, tracking pixels, unsolicited attachments, fake reply subjects or urgency. Only use a genuine relevant website link where useful.
+No automated follow-ups, negotiation, promises or meetings. Do not send: manual approval and the separate shared suppression, legal, local-hours and rolling-cap checks are required immediately before any send.
