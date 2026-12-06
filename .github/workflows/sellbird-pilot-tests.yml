@@ -1,0 +1,25 @@
+name: Sellbird pilot checks
+on:
+  pull_request:
+    paths:
+      - 'integrations/sellbird/**'
+      - '.github/workflows/sellbird-pilot-tests.yml'
+  push:
+    branches: ['feature/sellbird-outreach-pipeline']
+    paths:
+      - 'integrations/sellbird/**'
+      - '.github/workflows/sellbird-pilot-tests.yml'
+permissions:
+  contents: read
+jobs:
+  offline-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run offline evidence gate tests
+        working-directory: integrations/sellbird
+        run: python -m unittest -v
