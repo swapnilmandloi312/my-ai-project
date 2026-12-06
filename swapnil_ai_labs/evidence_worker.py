@@ -94,19 +94,22 @@ def run_one(checkout=None, *, public_github=False, operations=False, crossref=Fa
     run_id = os.environ.get("GITHUB_RUN_ID")
     attempt = os.environ.get("GITHUB_RUN_ATTEMPT")
     event = os.environ.get("GITHUB_EVENT_NAME")
-    if public_github and run_id and attempt and event in {"schedule", "workflow_dispatch"}:
-        raw = sql(
-            "SELECT coalesce(sal_ops.claim_hosted_github_evidence(:'run', :'event')::text,'null');",
-            run=f"{run_id}:{attempt}", event=event,
-        )
-    elif operations and run_id and attempt and event == "schedule":
-        raw = sql(
-            "SELECT coalesce(sal_ops.claim_hosted_operations_evidence(:'run')::text,'null');",
-            run=f"{run_id}:{attempt}",
-        )
-    else:
-        raw = sql(claim)
-    job = json.loads(raw)
+    try:
+        if public_github and run_id and attempt and event in {"schedule", "workflow_dispatch"}:
+            raw = sql(
+                "SELECT coalesce(sal_ops.claim_hosted_github_evidence(:'run', :'event')::text,'null');",
+                run=f"{run_id}:{attempt}", event=event,
+            )
+        elif operations and run_id and attempt and event == "schedule":
+            raw = sql(
+                "SELECT coalesce(sal_ops.claim_hosted_operations_evidence(:'run')::text,'null');",
+                run=f"{run_id}:{attempt}",
+            )
+        else:
+            raw = sql(claim)
+        job = json.loads(raw)
+    except (RuntimeError, TimeoutExpired, ValueError, KeyError, OSError):
+        raise RuntimeError("claim") from None
     if job is None:
         return "idle"
     try:
@@ -130,12 +133,15 @@ def run_one(checkout=None, *, public_github=False, operations=False, crossref=Fa
     lease = UUID(job["lease_id"])
     # Encode restricted characters and send evidence over stdin, outside argv.
     encoded = body.encode().hex()
-    accepted = sql(
-        f"SELECT sal_ops.finish_evidence_job('{job_id}'::uuid,'{lease}'::uuid,"
-        f"NULLIF(convert_from(decode('{encoded}','hex'),'UTF8'),'')::jsonb);"
-    )
+    try:
+        accepted = sql(
+            f"SELECT sal_ops.finish_evidence_job('{job_id}'::uuid,'{lease}'::uuid,"
+            f"NULLIF(convert_from(decode('{encoded}','hex'),'UTF8'),'')::jsonb);"
+        )
+    except (RuntimeError, TimeoutExpired, ValueError, KeyError, OSError):
+        raise RuntimeError("finish") from None
     if accepted != "t":
-        raise RuntimeError("evidence lease rejected")
+        raise RuntimeError("lease_rejected") from None
     return "stored" if body else "adapter failed"
 
 
@@ -163,8 +169,11 @@ def main():
             if outcome == "idle":
                 break
             failed |= outcome == "adapter failed"
-    except (RuntimeError, TimeoutExpired, ValueError, KeyError, OSError):
-        raise SystemExit("evidence worker failed") from None
+    except RuntimeError as exc:
+        stage = str(exc) if str(exc) in {"claim", "finish", "lease_rejected"} else "unexpected"
+        raise SystemExit(f"evidence worker failed: {stage}") from None
+    except (TimeoutExpired, ValueError, KeyError, OSError):
+        raise SystemExit("evidence worker failed: unexpected") from None
     if failed:
         raise SystemExit("evidence adapter failed")
     print("evidence worker finished")
