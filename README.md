@@ -1,4 +1,70 @@
-# Swapnil AI Labs — Independent AI Research & Engineering
+<div align="center">
+
+# Swapnil AI Labs
+
+### AI systems that turn business objectives into accountable execution.
+
+**Research · Agent engineering · Business automation**
+
+[Website](https://swapnilailabs.netlify.app/) · [Architecture](docs/PLATFORM_ARCHITECTURE.md) · [Use cases](docs/USE_CASES.md) · [Security](SECURITY.md)
+
+![Status](https://img.shields.io/badge/status-engineering%20preview-2563eb) ![License](https://img.shields.io/badge/license-MIT-64748b)
+
+</div>
+
+---
+
+## What we build
+
+Swapnil AI Labs develops controlled AI execution infrastructure and practical business automation. Our goal is to move beyond isolated chatbot responses toward persistent, auditable workflows that can operate within explicit human authorization.
+
+| Business area | Example application |
+| --- | --- |
+| Finance & operations | Reconciliation, exception review and reporting |
+| Engineering | Repository analysis, quality checks and delivery workflows |
+| Research | Evidence collection, evaluation and reproducible analysis |
+| Business automation | Task routing, approval workflows and operational monitoring |
+
+These are application areas, not claims of deployed customer solutions.
+
+## How the system works
+
+```mermaid
+flowchart LR
+    A[Business objective] --> B[Task planning]
+    B --> C{Authorization}
+    C -->|Approved| D[Scoped worker]
+    C -->|Needs decision| H[Human review]
+    D --> E[Independent verification]
+    E --> F[Persistent evidence]
+    F --> G[Follow-on planning]
+    G --> B
+```
+
+The diagram describes the target operating model. Individual runtime components and scheduled workflows have been exercised; complete autonomous orchestration remains under validation.
+
+## Autonomous company initiative
+
+The platform is organized around a target workforce of 40 agent profiles spanning engineering, research, finance, operations, growth and governance. Profile registration, enabling a worker, one-time execution and independently verified recurring operation are separate milestones. We do not equate them or claim that all 40 agents are operational.
+
+## Explore the engineering
+
+| Area | Start here |
+| --- | --- |
+| Trusted execution | [Trusted Intelligence Runtime](docs/TRUSTED_INTELLIGENCE_RUNTIME.md) |
+| Platform design | [Architecture](docs/PLATFORM_ARCHITECTURE.md) |
+| Business pilot | [Commercial pilot](distribution/COMMERCIAL_PILOT.md) |
+| Research evidence | [Research report](research/REPORT.md) |
+| Security | [Threat model](docs/THREAT_MODEL.md) |
+| Local demonstration | [Work Relay quickstart](docs/RELAY_QUICKSTART.md) |
+
+## Security by design
+
+The project emphasizes scoped authorization, bounded execution, auditability and independent evidence. Experimental components are not production-certified; sensitive or regulated workloads require separate validation.
+
+---
+
+## Technical reference and release history
 
 **Building intelligence people can trust.** Our flagship research track is the [Trusted Intelligence Runtime](docs/TRUSTED_INTELLIGENCE_RUNTIME.md): host authorization before inference, strict model proposals, and verified read-only execution. See the [research-first strategy](docs/RESEARCH_COMPANY_STRATEGY.md). Existing browser utilities remain an experimental applications lab, not our core technology. Actual model evidence and deployment acceptance are tracked separately.
 
