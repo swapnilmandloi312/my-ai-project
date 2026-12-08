@@ -19,7 +19,8 @@ class HourlyWorkerDispatchTest(unittest.TestCase):
     def test_external_canaries_are_one_scoped_job_even_if_batch_four_is_requested(self):
         for mode, adapter in (("market-canary", "world-bank"), ("npm-canary", "npm"),
                               ("data-engineering-canary", "world-bank-quality"),
-                              ("model-evaluation-canary", "model-eval")):
+                              ("model-evaluation-canary", "model-eval"),
+                              ("developer-docs-canary", "developer-docs")):
             with self.subTest(mode=mode):
                 self.assert_one_job(mode, adapter)
 
@@ -54,7 +55,7 @@ class HourlyWorkerDispatchTest(unittest.TestCase):
 env() { shift 2; "$@"; }
 python3() {
     printf '%s\n' "$3 $4 $5"
-    if [[ "$3" == --operations ]]; then return 1; fi
+    if [[ "$3" == --scheduled-operations ]]; then return 1; fi
 }
 bash() { echo staging; }
 psql() { return "$MATERIALIZE_STATUS"; }
@@ -63,8 +64,8 @@ EVIDENCE_HOURLY=true
 EVIDENCE_SCHEDULES=true
 """ + script[start:end]
         for materialize_status, expected in (
-            ("0", ["--operations --batch 2", "staging", "--public-github --batch 2"]),
-            ("1", ["--operations --batch 2", "staging"]),
+            ("0", ["--scheduled-operations --batch 2", "staging", "--public-github --batch 2"]),
+            ("1", ["--scheduled-operations --batch 2", "staging"]),
         ):
             with self.subTest(materialize_status=materialize_status):
                 run = subprocess.run(
@@ -74,6 +75,49 @@ EVIDENCE_SCHEDULES=true
                 )
                 self.assertEqual(run.returncode, 1, run.stderr)
                 self.assertEqual(run.stdout.splitlines(), expected)
+
+    def test_scheduled_docs_use_one_slot_and_return_idle_slot_to_operations(self):
+        for batch, outcomes, routes in (
+            (2, ["stored", "stored"], ["operations", "developer_docs"]),
+            (4, ["stored", "stored", "stored", "stored"],
+             ["operations", "developer_docs", "operations", "operations"]),
+            (2, ["stored", "idle", "stored"], ["operations", "developer_docs", "operations"]),
+            (2, ["idle", "stored"], ["operations", "developer_docs"]),
+            (1, ["stored"], ["operations"]),
+            (1, ["idle", "stored"], ["operations", "developer_docs"]),
+        ):
+            with self.subTest(batch=batch, outcomes=outcomes), patch.object(
+                evidence_worker, "run_one", side_effect=outcomes
+            ) as run:
+                self.assertFalse(evidence_worker.run_scheduled_operations(batch))
+                self.assertEqual([next(iter(c.kwargs)) for c in run.call_args_list], routes)
+
+    def test_scheduled_docs_claim_error_is_charged_without_stopping_operations(self):
+        with patch.object(evidence_worker, "run_one", side_effect=[
+            "stored", RuntimeError("not for logs"), "stored"
+        ]) as run, patch("builtins.print") as log:
+            self.assertTrue(evidence_worker.run_scheduled_operations(3))
+            self.assertEqual([next(iter(c.kwargs)) for c in run.call_args_list],
+                             ["operations", "developer_docs", "operations"])
+            log.assert_called_once_with("scheduled developer_docs worker failed")
+
+    def test_scheduled_mode_refuses_manual_dispatch(self):
+        with patch("sys.argv", ["evidence_worker", "--scheduled-operations"]), patch.dict(
+            os.environ, {"GITHUB_EVENT_NAME": "workflow_dispatch"}
+        ), patch.object(evidence_worker, "run_one") as run, patch("sys.stderr"):
+            with self.assertRaises(SystemExit) as error:
+                evidence_worker.main()
+            self.assertEqual(error.exception.code, 2)
+            run.assert_not_called()
+
+    def test_scheduled_mode_keeps_docs_on_the_existing_approval_claim(self):
+        with patch.dict(os.environ, {
+            "GITHUB_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": "2", "GITHUB_EVENT_NAME": "schedule",
+        }), patch.object(evidence_worker, "sql", return_value="null") as sql:
+            self.assertEqual(evidence_worker.run_one(developer_docs=True), "idle")
+            sql.assert_called_once_with(
+                "SELECT coalesce(sal_ops.claim_developer_docs_job()::text,'null');"
+            )
 
     def assert_one_job(self, mode, adapter):
         yaml = WORKFLOW.read_text()
