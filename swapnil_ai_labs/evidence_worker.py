@@ -14,6 +14,17 @@ from swapnil_ai_labs.npm_competitive_evidence import package_comparison
 from swapnil_ai_labs.world_bank_evidence import indicator_quality, market_indicator
 
 
+class WorkerStageError(RuntimeError):
+    """Fixed diagnostic labels only; never propagate provider or database details."""
+
+
+_FAILURE_STAGES = frozenset({"claim", "finish", "lease_rejected", "source"})
+
+
+def failure_stage(exc):
+    return str(exc) if isinstance(exc, WorkerStageError) and str(exc) in _FAILURE_STAGES else "unexpected"
+
+
 def leased_deliverable(job):
     job_id = UUID(job["id"])
     lease = UUID(job["lease_id"])
@@ -109,7 +120,7 @@ def run_one(checkout=None, *, public_github=False, operations=False, crossref=Fa
             raw = sql(claim)
         job = json.loads(raw)
     except (RuntimeError, TimeoutExpired, ValueError, KeyError, OSError):
-        raise RuntimeError("claim") from None
+        raise WorkerStageError("claim") from None
     if job is None:
         return "idle"
     try:
@@ -129,6 +140,8 @@ def run_one(checkout=None, *, public_github=False, operations=False, crossref=Fa
         body = encode_deliverable(result)
     except (ValueError, TimeoutExpired, OSError):
         body = ""
+    except (RuntimeError, KeyError):
+        raise WorkerStageError("source") from None
     job_id = UUID(job["id"])
     lease = UUID(job["lease_id"])
     # Encode restricted characters and send evidence over stdin, outside argv.
@@ -139,10 +152,43 @@ def run_one(checkout=None, *, public_github=False, operations=False, crossref=Fa
             f"NULLIF(convert_from(decode('{encoded}','hex'),'UTF8'),'')::jsonb);"
         )
     except (RuntimeError, TimeoutExpired, ValueError, KeyError, OSError):
-        raise RuntimeError("finish") from None
+        raise WorkerStageError("finish") from None
     if accepted != "t":
-        raise RuntimeError("lease_rejected") from None
+        raise WorkerStageError("lease_rejected") from None
     return "stored" if body else "adapter failed"
+
+
+
+def run_scheduled_operations(batch):
+    """Share the existing Operations batch with one approved Docs claim."""
+    def run_route(route, **scope):
+        try:
+            outcome = run_one(**scope)
+        except (RuntimeError, TimeoutExpired, ValueError, KeyError, OSError) as exc:
+            # Charge a possible attempt even on transport or finish failure.
+            # Only a typed, allowlisted stage may be exposed.
+            stage = failure_stage(exc)
+            suffix = f": {stage}" if stage != "unexpected" else ""
+            print(f"scheduled {route} worker failed{suffix}")
+            return True, True
+        if outcome == "adapter failed":
+            print(f"scheduled {route} adapter failed")
+        return outcome != "idle", outcome == "adapter failed"
+
+    started, failed = run_route("operations", operations=True)
+    available = batch - int(started)
+    if available:
+        docs_started, docs_failed = run_route("developer_docs", developer_docs=True)
+        available -= int(docs_started)
+        failed |= docs_failed
+
+    if started:
+        for _ in range(available):
+            op_started, op_failed = run_route("operations", operations=True)
+            failed |= op_failed
+            if not op_started:
+                break
+    return failed
 
 
 def main():
@@ -151,6 +197,7 @@ def main():
     source.add_argument("--checkout")
     source.add_argument("--public-github", action="store_true")
     source.add_argument("--operations", action="store_true")
+    source.add_argument("--scheduled-operations", action="store_true")
     source.add_argument("--crossref", action="store_true")
     source.add_argument("--world-bank", action="store_true")
     source.add_argument("--world-bank-quality", action="store_true")
@@ -159,6 +206,13 @@ def main():
     source.add_argument("--developer-docs", action="store_true")
     parser.add_argument("--batch", type=int, choices=range(1, 5), default=1)
     args = parser.parse_args()
+    if args.scheduled_operations:
+        if os.environ.get("GITHUB_EVENT_NAME") != "schedule":
+            parser.error("--scheduled-operations requires a scheduled GitHub invocation")
+        if run_scheduled_operations(args.batch):
+            raise SystemExit("scheduled evidence worker failed")
+        print("evidence worker finished")
+        return
     failed = False
     try:
         for _ in range(args.batch):
@@ -169,11 +223,8 @@ def main():
             if outcome == "idle":
                 break
             failed |= outcome == "adapter failed"
-    except RuntimeError as exc:
-        stage = str(exc) if str(exc) in {"claim", "finish", "lease_rejected"} else "unexpected"
-        raise SystemExit(f"evidence worker failed: {stage}") from None
-    except (TimeoutExpired, ValueError, KeyError, OSError):
-        raise SystemExit("evidence worker failed: unexpected") from None
+    except (RuntimeError, TimeoutExpired, ValueError, KeyError, OSError) as exc:
+        raise SystemExit(f"evidence worker failed: {failure_stage(exc)}") from None
     if failed:
         raise SystemExit("evidence adapter failed")
     print("evidence worker finished")
