@@ -139,12 +139,44 @@ def run_one(checkout=None, *, public_github=False, operations=False, crossref=Fa
     return "stored" if body else "adapter failed"
 
 
+
+def run_scheduled_operations(batch):
+    """Share the existing Operations batch with one approved Docs claim."""
+    def run_route(route, **scope):
+        try:
+            outcome = run_one(**scope)
+        except (RuntimeError, TimeoutExpired, ValueError, KeyError, OSError):
+            # A claim may have happened before a transport/finish error.
+            # Charge that possible attempt to this invocation's batch.
+            print(f"scheduled {route} worker failed")
+            return True, True
+        if outcome == "adapter failed":
+            print(f"scheduled {route} adapter failed")
+        return outcome != "idle", outcome == "adapter failed"
+
+    started, failed = run_route("operations", operations=True)
+    available = batch - int(started)
+    if available:
+        docs_started, docs_failed = run_route("developer_docs", developer_docs=True)
+        available -= int(docs_started)
+        failed |= docs_failed
+
+    if started:
+        for _ in range(available):
+            op_started, op_failed = run_route("operations", operations=True)
+            failed |= op_failed
+            if not op_started:
+                break
+    return failed
+
+
 def main():
     parser = argparse.ArgumentParser()
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--checkout")
     source.add_argument("--public-github", action="store_true")
     source.add_argument("--operations", action="store_true")
+    source.add_argument("--scheduled-operations", action="store_true")
     source.add_argument("--crossref", action="store_true")
     source.add_argument("--world-bank", action="store_true")
     source.add_argument("--world-bank-quality", action="store_true")
@@ -153,6 +185,13 @@ def main():
     source.add_argument("--developer-docs", action="store_true")
     parser.add_argument("--batch", type=int, choices=range(1, 5), default=1)
     args = parser.parse_args()
+    if args.scheduled_operations:
+        if os.environ.get("GITHUB_EVENT_NAME") != "schedule":
+            parser.error("--scheduled-operations requires a scheduled GitHub invocation")
+        if run_scheduled_operations(args.batch):
+            raise SystemExit("scheduled evidence worker failed")
+        print("evidence worker finished")
+        return
     failed = False
     try:
         for _ in range(args.batch):
