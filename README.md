@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/assets/product-banner.svg" alt="Swapnil AI Labs — target autonomous business operating system" width="100%">
+
 # Swapnil AI Labs
 
 ### AI systems that turn business objectives into accountable execution.
@@ -29,6 +31,8 @@ These are application areas, not claims of deployed customer solutions.
 
 ## How the system works
 
+![Target operating model: objective, coordination, scheduling, scoped execution, independent verification and memory](docs/assets/operating-model.svg)
+
 ```mermaid
 flowchart LR
     A[Business objective] --> B[Task planning]
@@ -47,6 +51,16 @@ The diagram describes the target operating model. Individual runtime components 
 
 The platform is organized around a target workforce of 40 agent profiles spanning engineering, research, finance, operations, growth and governance. Profile registration, enabling a worker, one-time execution and independently verified recurring operation are separate milestones. We do not equate them or claim that all 40 agents are operational.
 
+## Try a local demonstration
+
+Use Python 3.11+ and synthetic data; no production credentials or paid model calls are required for this demo.
+
+```sh
+python -m swapnil_ai_labs.relay_demo
+```
+
+See [Work Relay quickstart](docs/RELAY_QUICKSTART.md) and the [agent acceptance rubric](docs/AGENT_ACCEPTANCE_MATRIX.md). A local demo is not recurring production acceptance.
+
 ## Explore the engineering
 
 | Area | Start here |
@@ -57,6 +71,20 @@ The platform is organized around a target workforce of 40 agent profiles spannin
 | Research evidence | [Research report](research/REPORT.md) |
 | Security | [Threat model](docs/THREAT_MODEL.md) |
 | Local demonstration | [Work Relay quickstart](docs/RELAY_QUICKSTART.md) |
+
+## Repository navigation
+
+| Area | Directory |
+| --- | --- |
+| Core workers and coordination | [swapnil_ai_labs/](swapnil_ai_labs/) |
+| Founder interface | [control-center/](control-center/) |
+| Deployment and database contracts | [deployment/](deployment/) |
+| Research and prototypes | [research/](research/) · [intelligence/](intelligence/) |
+| Commercial and pilot tooling | [commercial_ops/](commercial_ops/) · [distribution/](distribution/) |
+
+## Work with us
+
+Explore a bounded workflow with agreed success criteria, authorized inputs and reviewable results. See the [commercial pilot proposal](distribution/COMMERCIAL_PILOT.md) and [company website](https://swapnilailabs.netlify.app/).
 
 ## Security by design
 
