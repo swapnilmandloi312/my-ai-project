@@ -14,6 +14,17 @@ from swapnil_ai_labs.npm_competitive_evidence import package_comparison
 from swapnil_ai_labs.world_bank_evidence import indicator_quality, market_indicator
 
 
+class WorkerStageError(RuntimeError):
+    """Fixed diagnostic labels only; never propagate provider or database details."""
+
+
+_FAILURE_STAGES = frozenset({"claim", "finish", "lease_rejected", "source"})
+
+
+def failure_stage(exc):
+    return str(exc) if isinstance(exc, WorkerStageError) and str(exc) in _FAILURE_STAGES else "unexpected"
+
+
 def leased_deliverable(job):
     job_id = UUID(job["id"])
     lease = UUID(job["lease_id"])
@@ -94,19 +105,22 @@ def run_one(checkout=None, *, public_github=False, operations=False, crossref=Fa
     run_id = os.environ.get("GITHUB_RUN_ID")
     attempt = os.environ.get("GITHUB_RUN_ATTEMPT")
     event = os.environ.get("GITHUB_EVENT_NAME")
-    if public_github and run_id and attempt and event in {"schedule", "workflow_dispatch"}:
-        raw = sql(
-            "SELECT coalesce(sal_ops.claim_hosted_github_evidence(:'run', :'event')::text,'null');",
-            run=f"{run_id}:{attempt}", event=event,
-        )
-    elif operations and run_id and attempt and event == "schedule":
-        raw = sql(
-            "SELECT coalesce(sal_ops.claim_hosted_operations_evidence(:'run')::text,'null');",
-            run=f"{run_id}:{attempt}",
-        )
-    else:
-        raw = sql(claim)
-    job = json.loads(raw)
+    try:
+        if public_github and run_id and attempt and event in {"schedule", "workflow_dispatch"}:
+            raw = sql(
+                "SELECT coalesce(sal_ops.claim_hosted_github_evidence(:'run', :'event')::text,'null');",
+                run=f"{run_id}:{attempt}", event=event,
+            )
+        elif operations and run_id and attempt and event == "schedule":
+            raw = sql(
+                "SELECT coalesce(sal_ops.claim_hosted_operations_evidence(:'run')::text,'null');",
+                run=f"{run_id}:{attempt}",
+            )
+        else:
+            raw = sql(claim)
+        job = json.loads(raw)
+    except (RuntimeError, TimeoutExpired, ValueError, KeyError, OSError):
+        raise WorkerStageError("claim") from None
     if job is None:
         return "idle"
     try:
@@ -126,16 +140,21 @@ def run_one(checkout=None, *, public_github=False, operations=False, crossref=Fa
         body = encode_deliverable(result)
     except (ValueError, TimeoutExpired, OSError):
         body = ""
+    except (RuntimeError, KeyError):
+        raise WorkerStageError("source") from None
     job_id = UUID(job["id"])
     lease = UUID(job["lease_id"])
     # Encode restricted characters and send evidence over stdin, outside argv.
     encoded = body.encode().hex()
-    accepted = sql(
-        f"SELECT sal_ops.finish_evidence_job('{job_id}'::uuid,'{lease}'::uuid,"
-        f"NULLIF(convert_from(decode('{encoded}','hex'),'UTF8'),'')::jsonb);"
-    )
+    try:
+        accepted = sql(
+            f"SELECT sal_ops.finish_evidence_job('{job_id}'::uuid,'{lease}'::uuid,"
+            f"NULLIF(convert_from(decode('{encoded}','hex'),'UTF8'),'')::jsonb);"
+        )
+    except (RuntimeError, TimeoutExpired, ValueError, KeyError, OSError):
+        raise WorkerStageError("finish") from None
     if accepted != "t":
-        raise RuntimeError("evidence lease rejected")
+        raise WorkerStageError("lease_rejected") from None
     return "stored" if body else "adapter failed"
 
 
@@ -145,10 +164,12 @@ def run_scheduled_operations(batch):
     def run_route(route, **scope):
         try:
             outcome = run_one(**scope)
-        except (RuntimeError, TimeoutExpired, ValueError, KeyError, OSError):
-            # A claim may have happened before a transport/finish error.
-            # Charge that possible attempt to this invocation's batch.
-            print(f"scheduled {route} worker failed")
+        except (RuntimeError, TimeoutExpired, ValueError, KeyError, OSError) as exc:
+            # Charge a possible attempt even on transport or finish failure.
+            # Only a typed, allowlisted stage may be exposed.
+            stage = failure_stage(exc)
+            suffix = f": {stage}" if stage != "unexpected" else ""
+            print(f"scheduled {route} worker failed{suffix}")
             return True, True
         if outcome == "adapter failed":
             print(f"scheduled {route} adapter failed")
@@ -202,8 +223,8 @@ def main():
             if outcome == "idle":
                 break
             failed |= outcome == "adapter failed"
-    except (RuntimeError, TimeoutExpired, ValueError, KeyError, OSError):
-        raise SystemExit("evidence worker failed") from None
+    except (RuntimeError, TimeoutExpired, ValueError, KeyError, OSError) as exc:
+        raise SystemExit(f"evidence worker failed: {failure_stage(exc)}") from None
     if failed:
         raise SystemExit("evidence adapter failed")
     print("evidence worker finished")
