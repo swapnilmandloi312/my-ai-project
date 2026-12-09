@@ -77,5 +77,5 @@ BEGIN
  DELETE FROM sal_ops.ceo_staging_policies WHERE workspace_id=w;
  IF sal_ops.database_evidence_dispatch_headroom(w,stamp)<>4
  THEN RAISE EXCEPTION 'Docs reserved capacity without existing founder staging policy'; END IF;
-END $;
+END $$;
 ROLLBACK;
