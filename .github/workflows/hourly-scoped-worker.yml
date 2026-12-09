@@ -1,7 +1,9 @@
 name: Hourly scoped synthetic worker
 on:
   schedule:
-    - cron: '17 * * * *'
+    # Three off-hour admission opportunities; database rolling limits still govern claims.
+    # GitHub schedules are best-effort, so this is not a guaranteed dispatch SLA.
+    - cron: '9,29,49 * * * *'
   workflow_dispatch:
     inputs:
       batch_size:
