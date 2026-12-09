@@ -147,5 +147,11 @@ jobs:
           cd deployment/supabase
           psql -X -v ON_ERROR_STOP=1 -f 081_hosted_git_evidence_route.sql
           psql -X -v ON_ERROR_STOP=1 -f test_hosted_git_evidence_route.sql
+      - name: Verify pending proposals through the current controller and both claim routes
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 066_admin_scoped_enrollment.sql
+          psql -X -v ON_ERROR_STOP=1 -f 082_pending_ceo_proposal_isolation.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_pending_ceo_scheduler_integration.sql
       - name: Verify cross-agent scheduling, independent verification and follow-on work
         run: psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_research_readiness_integration.sql

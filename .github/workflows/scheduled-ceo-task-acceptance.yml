@@ -51,3 +51,9 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f 038_reconcile_company_task_outputs.sql
           psql -X -v ON_ERROR_STOP=1 -f 071_scheduled_ceo_task_acceptance.sql
           { sed '/^ROLLBACK;$/d' test_scheduled_world_bank_analyses.sql; cat test_scheduled_ceo_task_acceptance.sql; } | psql -X -v ON_ERROR_STOP=1
+      - name: Verify pending CEO proposal isolation across recurring scheduler paths
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 081_hosted_git_evidence_route.sql
+          psql -X -v ON_ERROR_STOP=1 -f 082_pending_ceo_proposal_isolation.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_pending_ceo_proposal_isolation.sql
