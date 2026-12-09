@@ -13,8 +13,12 @@ BEGIN
  INSERT INTO sal_ops.agent_profiles(category,required_evidence) VALUES('ceo',ARRAY['objective']) ON CONFLICT(category) DO NOTHING;
  INSERT INTO sal_ops.jobs(id,workspace_id,category,request_key,requested_by,approved_by,evidence,state)
  VALUES(parent,w,'ceo','test-proposal-parent',founder,founder,'{}','succeeded');
- INSERT INTO sal_ops.jobs(id,workspace_id,category,request_key,parent_id,requested_by,evidence)
- VALUES(child,w,'engineering','ceo-delegation:'||parent||':'||template,parent,founder,'{}');
+ INSERT INTO sal_ops.jobs(id,workspace_id,category,request_key,requested_by,approved_by,evidence,delivery_tool,state)
+ VALUES(template,w,'engineering','test-proposal-template',founder,founder,
+   jsonb_build_object('source_revision',repeat('a',40)),'git_revision','succeeded');
+ INSERT INTO sal_ops.jobs(id,workspace_id,category,request_key,parent_id,requested_by,evidence,delivery_tool)
+ VALUES(child,w,'engineering','ceo-delegation:'||parent||':'||template,parent,founder,
+   jsonb_build_object('source_revision',repeat('a',40)),'git_revision');
  IF sal_ops.recurring_category_has_blocking_job(w,'engineering') THEN RAISE EXCEPTION 'unapproved proposal blocked authorized recurring eligibility'; END IF;
  IF NOT EXISTS(SELECT FROM sal_ops.jobs WHERE id=child AND state='pending' AND approved_by IS NULL AND attempts=0 AND service_policy_id IS NULL)
  THEN RAISE EXCEPTION 'proposal changed'; END IF;
@@ -29,7 +33,11 @@ BEGIN
  UPDATE sal_ops.jobs SET state='succeeded' WHERE id=parent;
  UPDATE sal_ops.jobs SET request_key='ordinary-pending' WHERE id=child;
  IF NOT sal_ops.recurring_category_has_blocking_job(w,'engineering') THEN RAISE EXCEPTION 'ordinary pending job ignored'; END IF;
- UPDATE sal_ops.jobs SET request_key='ceo-delegation:'||parent||':'||template WHERE id=child;
+ UPDATE sal_ops.jobs SET request_key='ceo-delegation:'||parent||':'||template||'::extra' WHERE id=child;
+ IF NOT sal_ops.recurring_category_has_blocking_job(w,'engineering') THEN RAISE EXCEPTION 'malformed key ignored'; END IF;
+ UPDATE sal_ops.jobs SET request_key='ceo-delegation:'||parent||':'||template,evidence='{}' WHERE id=child;
+ IF NOT sal_ops.recurring_category_has_blocking_job(w,'engineering') THEN RAISE EXCEPTION 'mismatched template allowed'; END IF;
+ UPDATE sal_ops.jobs SET evidence=jsonb_build_object('source_revision',repeat('a',40)) WHERE id=child;
  INSERT INTO sal_ops.jobs(workspace_id,category,request_key,requested_by,evidence)
  VALUES(other_w,'engineering','test-other-tenant-pending',other_founder,'{}');
  IF sal_ops.recurring_category_has_blocking_job(w,'engineering') THEN RAISE EXCEPTION 'cross-tenant queue interference'; END IF;

@@ -13,9 +13,13 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog 
     q.state='pending' AND q.approved_by IS NULL AND q.service_policy_id IS NULL
     AND q.attempts=0 AND q.lease_id IS NULL AND q.lease_until IS NULL
     AND q.parent_id IS NOT NULL
-    AND q.request_key LIKE 'ceo-delegation:'||q.parent_id::text||':%'
-    AND split_part(q.request_key,':',3) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-    AND split_part(q.request_key,':',4)=''
+    AND q.request_key='ceo-delegation:'||q.parent_id::text||':'||split_part(q.request_key,':',3)
+    AND EXISTS(SELECT FROM sal_ops.jobs template
+     WHERE template.workspace_id=q.workspace_id AND template.id=CASE WHEN split_part(q.request_key,':',3)
+       ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+       THEN split_part(q.request_key,':',3)::uuid END
+      AND template.category=q.category AND template.state='succeeded' AND template.approved_by IS NOT NULL
+      AND template.delivery_tool=q.delivery_tool AND template.evidence=q.evidence)
     AND EXISTS(SELECT FROM sal_ops.jobs parent
      WHERE parent.workspace_id=q.workspace_id AND parent.id=q.parent_id
       AND parent.category='ceo' AND parent.state='succeeded' AND parent.approved_by IS NOT NULL),false)
