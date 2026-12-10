@@ -44,6 +44,8 @@ jobs:
             psql -X -v ON_ERROR_STOP=1 -f "$script"
           done
           psql -X -v ON_ERROR_STOP=1 -f test_ceo_dependency_checkpoints.sql
+          psql -X -v ON_ERROR_STOP=1 -f 086_fair_recovery_task_admission.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_fair_recovery_task_admission.sql
       - name: Verify independently scheduled forecast closes only an eligible CEO task
         run: |
           cd deployment/supabase
