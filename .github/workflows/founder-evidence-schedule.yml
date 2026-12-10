@@ -122,6 +122,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f 071_scheduled_ceo_task_acceptance.sql
           psql -X -v ON_ERROR_STOP=1 -f 076_ceo_model_repeatability.sql
           psql -X -v ON_ERROR_STOP=1 -f 080_research_readiness_objective.sql
+          psql -X -v ON_ERROR_STOP=1 -f 087_readiness_memory_link.sql
           psql -X -v ON_ERROR_STOP=1 <<'SQL'
           BEGIN;
           UPDATE sal_ops.job_limits SET stopped=true WHERE workspace_id=(

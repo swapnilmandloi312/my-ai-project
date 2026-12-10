@@ -127,6 +127,10 @@ BEGIN
  OR (SELECT count(*) FROM sal_ops.company_task_reviews WHERE workspace_id=w AND task_id LIKE 'ceo-readiness-%')<>3
  OR (SELECT count(*) FROM sal_ops.run_reports WHERE workspace_id=w AND run_id='ceo-readiness-source-brief')<>1
  THEN RAISE EXCEPTION 'later independent comparison or idempotency failed'; END IF;
+ IF (SELECT sum(jsonb_array_length(s.sources)) FROM sal_ops.readiness_memory_sources(w) s) IS DISTINCT FROM 3
+ OR EXISTS (SELECT FROM sal_ops.readiness_memory_sources(gen_random_uuid()))
+ OR has_function_privilege('sal_hourly_worker','sal_ops.readiness_memory_sources(uuid)','EXECUTE')
+ THEN RAISE EXCEPTION 'readiness memory failed to link three verified reviews with tenant isolation'; END IF;
  IF has_function_privilege('sal_hourly_worker','sal_ops.run_research_readiness_objective(text)','EXECUTE')
  OR has_table_privilege('sal_hourly_worker','sal_ops.research_readiness_claims','INSERT')
  OR has_table_privilege('authenticated','sal_ops.research_readiness_claims','INSERT')
