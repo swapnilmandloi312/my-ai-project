@@ -155,3 +155,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f test_pending_ceo_scheduler_integration.sql
       - name: Verify cross-agent scheduling, independent verification and follow-on work
         run: psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_research_readiness_integration.sql
+      - name: Race two scoped workers against one available lease across forty profiles
+        run: |
+          createdb --template="$PGDATABASE" sal_claim_race
+          PYTHONPATH=. python deployment/supabase/test_forty_profile_claim_race.py
