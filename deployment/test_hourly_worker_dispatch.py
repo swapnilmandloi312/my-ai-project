@@ -16,6 +16,17 @@ WORKFLOW = Path(__file__).resolve().parents[1] / ".github/workflows/hourly-scope
 
 
 class HourlyWorkerDispatchTest(unittest.TestCase):
+    def test_hosted_admission_schedule_is_staggered_and_bounded(self):
+        yaml = WORKFLOW.read_text()
+        self.assertEqual(re.findall(r"(?m)^    - cron: '([^']+)'$", yaml), ["9,29,49 * * * *"])
+        self.assertIn("group: swapnil-ai-labs-hourly-worker", yaml)
+        self.assertIn("cancel-in-progress: false", yaml)
+        self.assertIn("environment: production-worker", yaml)
+        self.assertIn("github.ref == 'refs/heads/main'", yaml)
+        self.assertIn("contents: read", yaml)
+        self.assertIn("batch=4", yaml)
+        self.assertIn("batch=2", yaml)
+
     def test_external_canaries_are_one_scoped_job_even_if_batch_four_is_requested(self):
         for mode, adapter in (("market-canary", "world-bank"), ("npm-canary", "npm"),
                               ("data-engineering-canary", "world-bank-quality"),
