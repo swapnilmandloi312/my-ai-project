@@ -142,6 +142,11 @@ jobs:
           END $$;
           ROLLBACK;
           SQL
+      - name: Verify a failed source yields the next slot to ready work
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 090_backoff_failed_scheduled_sources.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_failed_scheduled_source_backoff.sql
       - name: Route hosted Git claims without consuming an earlier public-data grant
         run: |
           cd deployment/supabase
@@ -153,10 +158,5 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f 066_admin_scoped_enrollment.sql
           psql -X -v ON_ERROR_STOP=1 -f 082_pending_ceo_proposal_isolation.sql
           psql -X -v ON_ERROR_STOP=1 -f test_pending_ceo_scheduler_integration.sql
-      - name: Verify a failed source yields the next slot to ready work
-        run: |
-          cd deployment/supabase
-          psql -X -v ON_ERROR_STOP=1 -f 090_backoff_failed_scheduled_sources.sql
-          psql -X -v ON_ERROR_STOP=1 -f test_failed_scheduled_source_backoff.sql
       - name: Verify cross-agent scheduling, independent verification and follow-on work
         run: psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_research_readiness_integration.sql
