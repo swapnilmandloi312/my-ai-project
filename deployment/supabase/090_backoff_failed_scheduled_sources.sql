@@ -39,7 +39,7 @@ BEGIN
    AND (j.delivery_tool<>'git_revision' OR NOT EXISTS(
     SELECT FROM sal_ops.job_events WHERE workspace_id=w AND event='hosted_evidence_claim'
     AND detail->>'event'='schedule' AND recorded_at>clock_timestamp()-interval '90 minutes'))
-   AND NOT EXISTS(SELECT FROM sal_ops.jobs q WHERE q.workspace_id=w AND q.category=j.category AND q.state IN ('queued','running','pending'))
+   AND NOT sal_ops.recurring_category_has_blocking_job(w,j.category)
   ORDER BY j.category,p.next_due,p.id
   ) candidate
  ), verified_readiness AS (

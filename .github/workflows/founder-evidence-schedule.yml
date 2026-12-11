@@ -142,11 +142,6 @@ jobs:
           END $$;
           ROLLBACK;
           SQL
-      - name: Verify a failed source yields the next slot to ready work
-        run: |
-          cd deployment/supabase
-          psql -X -v ON_ERROR_STOP=1 -f 090_backoff_failed_scheduled_sources.sql
-          psql -X -v ON_ERROR_STOP=1 -f test_failed_scheduled_source_backoff.sql
       - name: Route hosted Git claims without consuming an earlier public-data grant
         run: |
           cd deployment/supabase
@@ -157,6 +152,21 @@ jobs:
           cd deployment/supabase
           psql -X -v ON_ERROR_STOP=1 -f 066_admin_scoped_enrollment.sql
           psql -X -v ON_ERROR_STOP=1 -f 082_pending_ceo_proposal_isolation.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_pending_ceo_scheduler_integration.sql
+      - name: Verify bounded approved Operations and Developer Docs lanes
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 083_reserve_approved_docs_headroom.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_reserve_approved_docs_headroom.sql
+          psql -X -v ON_ERROR_STOP=1 -f 084_hosted_developer_docs_claim_provenance.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_hosted_developer_docs_claim_provenance.sql
+          psql -X -v ON_ERROR_STOP=1 -f 085_verify_hosted_developer_docs.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_verify_hosted_developer_docs.sql
+      - name: Verify source failure backoff and preserve pending proposal isolation
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 090_backoff_failed_scheduled_sources.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_failed_scheduled_source_backoff.sql
           psql -X -v ON_ERROR_STOP=1 -f test_pending_ceo_scheduler_integration.sql
       - name: Verify cross-agent scheduling, independent verification and follow-on work
         run: psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_research_readiness_integration.sql
