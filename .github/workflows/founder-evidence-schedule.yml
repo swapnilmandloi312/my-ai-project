@@ -162,5 +162,11 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f test_hosted_developer_docs_claim_provenance.sql
           psql -X -v ON_ERROR_STOP=1 -f 085_verify_hosted_developer_docs.sql
           psql -X -v ON_ERROR_STOP=1 -f test_verify_hosted_developer_docs.sql
+      - name: Verify source failure backoff and preserve pending proposal isolation
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 090_backoff_failed_scheduled_sources.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_failed_scheduled_source_backoff.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_pending_ceo_scheduler_integration.sql
       - name: Verify cross-agent scheduling, independent verification and follow-on work
         run: psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_research_readiness_integration.sql
