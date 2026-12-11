@@ -153,5 +153,14 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f 066_admin_scoped_enrollment.sql
           psql -X -v ON_ERROR_STOP=1 -f 082_pending_ceo_proposal_isolation.sql
           psql -X -v ON_ERROR_STOP=1 -f test_pending_ceo_scheduler_integration.sql
+      - name: Verify bounded approved Operations and Developer Docs lanes
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 083_reserve_approved_docs_headroom.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_reserve_approved_docs_headroom.sql
+          psql -X -v ON_ERROR_STOP=1 -f 084_hosted_developer_docs_claim_provenance.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_hosted_developer_docs_claim_provenance.sql
+          psql -X -v ON_ERROR_STOP=1 -f 085_verify_hosted_developer_docs.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_verify_hosted_developer_docs.sql
       - name: Verify cross-agent scheduling, independent verification and follow-on work
         run: psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_research_readiness_integration.sql
