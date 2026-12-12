@@ -1,6 +1,6 @@
 -- Isolated workspace with one free planning slot and sustained P0 arrivals.
 \if :{?check_concurrent_admission}
-DO $
+DO $$
 DECLARE w uuid;
 BEGIN
  SELECT id INTO STRICT w FROM sal_ops.workspaces WHERE slug='recovery-admission-fixture';
@@ -16,7 +16,7 @@ BEGIN
  IF has_function_privilege('sal_hourly_worker','sal_ops.plan_company_work(text)','EXECUTE')
  OR has_function_privilege('authenticated','sal_ops.plan_company_work(text)','EXECUTE')
  THEN RAISE EXCEPTION 'planner privilege widened'; END IF;
-END $;
+END $$;
 \else
 BEGIN;
 DO $$
