@@ -168,5 +168,39 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f 090_backoff_failed_scheduled_sources.sql
           psql -X -v ON_ERROR_STOP=1 -f test_failed_scheduled_source_backoff.sql
           psql -X -v ON_ERROR_STOP=1 -f test_pending_ceo_scheduler_integration.sql
+      - name: Verify planner fairness and real concurrent admission on the current scheduler
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 025_product_finance_evidence.sql
+          psql -X -v ON_ERROR_STOP=1 -f 088_hosted_finance_source_check.sql
+          psql -X -v ON_ERROR_STOP=1 -f 086_fair_recovery_task_admission.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_fair_recovery_task_admission.sql
+          psql -X -v ON_ERROR_STOP=1 -v concurrent_admission=1 -f test_fair_recovery_task_admission.sql
+          gate_dir=$(mktemp -d)
+          trap 'rm -rf "$gate_dir"' EXIT
+          mkfifo "$gate_dir/commit-gate"
+          PGAPPNAME=sal_planner_a PGOPTIONS='-c statement_timeout=15000 -c idle_in_transaction_session_timeout=15000' \
+            psql -XAtq -v ON_ERROR_STOP=1 <"$gate_dir/commit-gate" >"$gate_dir/a" &
+          first=$!
+          exec 3>"$gate_dir/commit-gate"
+          echo "BEGIN; SELECT sal_ops.plan_company_work('recovery-admission-fixture')->>'new_tasks';" >&3
+          wait_for() {
+            for n in {1..60}; do
+              if [[ "$(psql -XAtq -v ON_ERROR_STOP=1 -c "$1")" == t ]]; then return 0; fi
+              sleep 0.1
+            done
+            return 1
+          }
+          wait_for "SELECT EXISTS(SELECT FROM pg_stat_activity WHERE application_name='sal_planner_a' AND state='idle in transaction')"
+          PGAPPNAME=sal_planner_b PGOPTIONS='-c statement_timeout=15000 -c lock_timeout=10000' \
+            psql -XAtq -v ON_ERROR_STOP=1 -c "SELECT sal_ops.plan_company_work('recovery-admission-fixture')->>'new_tasks'" >"$gate_dir/b" &
+          second=$!
+          wait_for "SELECT EXISTS(SELECT FROM pg_stat_activity b, pg_stat_activity a WHERE b.application_name='sal_planner_b' AND a.application_name='sal_planner_a' AND a.pid=ANY(pg_blocking_pids(b.pid)))"
+          printf '%s\n' 'COMMIT;' '\q' >&3
+          exec 3>&-
+          wait "$first"
+          wait "$second"
+          [[ "$(cat "$gate_dir/a")" == 1 && "$(cat "$gate_dir/b")" == 0 ]]
+          psql -X -v ON_ERROR_STOP=1 -v check_concurrent_admission=1 -f test_fair_recovery_task_admission.sql
       - name: Verify cross-agent scheduling, independent verification and follow-on work
         run: psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_research_readiness_integration.sql
