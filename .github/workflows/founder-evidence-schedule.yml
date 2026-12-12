@@ -208,4 +208,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f 091_fair_hosted_docs_final_slot.sql
           psql -X -v ON_ERROR_STOP=1 -f test_fair_hosted_docs_final_slot.sql
       - name: Verify cross-agent scheduling, independent verification and follow-on work
-        run: psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_research_readiness_integration.sql
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 087_readiness_memory_link.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_research_readiness_integration.sql
