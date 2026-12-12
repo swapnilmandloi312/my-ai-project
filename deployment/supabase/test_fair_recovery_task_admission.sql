@@ -1,4 +1,23 @@
 -- Isolated workspace with one free planning slot and sustained P0 arrivals.
+\if :{?check_concurrent_admission}
+DO $
+DECLARE w uuid;
+BEGIN
+ SELECT id INTO STRICT w FROM sal_ops.workspaces WHERE slug='recovery-admission-fixture';
+ IF (SELECT count(*) FROM sal_ops.tasks WHERE workspace_id=w AND status='pending')<>40
+ OR (SELECT count(*) FROM sal_ops.tasks WHERE workspace_id=w AND task_id LIKE 'ceo-recovery-%')<>1
+ OR NOT EXISTS (SELECT FROM sal_ops.tasks t JOIN sal_ops.jobs j ON j.workspace_id=t.workspace_id
+   AND t.task_id='ceo-recovery-'||j.id WHERE t.workspace_id=w AND j.request_key='oldest-failure')
+ OR (SELECT attempts_used FROM sal_ops.job_limits WHERE workspace_id=w)<>0
+ OR EXISTS (SELECT FROM sal_ops.service_rolling_attempts WHERE workspace_id=w)
+ OR (SELECT count(*) FROM sal_ops.jobs WHERE workspace_id=w AND state='failed')<>6
+ OR (SELECT count(*) FROM sal_ops.jobs WHERE workspace_id=w)<>6
+ THEN RAISE EXCEPTION 'concurrent planner exceeded capacity or altered execution state'; END IF;
+ IF has_function_privilege('sal_hourly_worker','sal_ops.plan_company_work(text)','EXECUTE')
+ OR has_function_privilege('authenticated','sal_ops.plan_company_work(text)','EXECUTE')
+ THEN RAISE EXCEPTION 'planner privilege widened'; END IF;
+END $;
+\else
 BEGIN;
 DO $$
 DECLARE
@@ -19,6 +38,18 @@ BEGIN
  SELECT w,'engineering','newer-failure-'||i,actor,actor,'{}','failed','git_revision',3,now()-interval '1 day'
  FROM generate_series(1,5) i;
 
+END $$;
+\if :{?concurrent_admission}
+COMMIT;
+\else
+DO $$
+DECLARE
+ w uuid;
+ oldest uuid;
+ selected jsonb;
+BEGIN
+ SELECT id INTO STRICT w FROM sal_ops.workspaces WHERE slug='recovery-admission-fixture';
+ SELECT id INTO STRICT oldest FROM sal_ops.jobs WHERE workspace_id=w AND request_key='oldest-failure';
  selected:=sal_ops.plan_company_work('recovery-admission-fixture');
  IF selected->>'new_tasks' IS DISTINCT FROM '1' OR NOT EXISTS (
    SELECT FROM sal_ops.tasks WHERE workspace_id=w AND task_id='ceo-recovery-'||oldest
@@ -37,3 +68,5 @@ BEGIN
  THEN RAISE EXCEPTION 'duplicate or skipped recovery task'; END IF;
 END $$;
 ROLLBACK;
+\endif
+\endif
