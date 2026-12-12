@@ -168,5 +168,10 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f 090_backoff_failed_scheduled_sources.sql
           psql -X -v ON_ERROR_STOP=1 -f test_failed_scheduled_source_backoff.sql
           psql -X -v ON_ERROR_STOP=1 -f test_pending_ceo_scheduler_integration.sql
+      - name: Alternate approved hosted lanes when one shared slot remains
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 091_fair_hosted_docs_final_slot.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_fair_hosted_docs_final_slot.sql
       - name: Verify cross-agent scheduling, independent verification and follow-on work
         run: psql -X -v ON_ERROR_STOP=1 -f deployment/supabase/test_research_readiness_integration.sql
