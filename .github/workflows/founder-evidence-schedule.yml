@@ -223,3 +223,8 @@ jobs:
           cd deployment/supabase
           psql -X -v ON_ERROR_STOP=1 -f 092_scoped_finance_recurrence.sql
           psql -X -v ON_ERROR_STOP=1 -f test_scoped_finance_recurrence.sql
+      - name: Keep the Crossref canary scoped to approved one-time work
+        run: |
+          cd deployment/supabase
+          psql -X -v ON_ERROR_STOP=1 -f 094_one_time_crossref_authority.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_one_time_crossref_authority.sql

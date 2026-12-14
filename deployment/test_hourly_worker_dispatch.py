@@ -1,5 +1,6 @@
 """Exercise the actual hosted shell routing without real secrets or network."""
 
+import json
 import os
 from pathlib import Path
 import re
@@ -87,6 +88,7 @@ EVIDENCE_SCHEDULES=true
                 self.assertEqual(run.returncode, 1, run.stderr)
                 self.assertEqual(run.stdout.splitlines(), expected)
 
+    @patch.dict(os.environ, {}, clear=True)
     def test_scheduled_docs_use_one_slot_and_return_idle_slot_to_operations(self):
         for batch, outcomes, routes in (
             (2, ["stored", "stored"], ["operations", "developer_docs"]),
@@ -111,6 +113,64 @@ EVIDENCE_SCHEDULES=true
             self.assertEqual([next(iter(c.kwargs)) for c in run.call_args_list],
                              ["operations", "developer_docs", "operations"])
             log.assert_called_once_with("scheduled developer_docs worker failed")
+
+    hosted = {"GITHUB_EVENT_NAME": "schedule", "GITHUB_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": "1"}
+
+    @patch.dict(os.environ, hosted, clear=True)
+    def test_crossref_uses_at_most_one_spare_slot_after_operations_and_docs(self):
+        for batch, outcomes, expected, failed in (
+            (4, ["idle", "idle", "stored"], "odc", False),
+            (2, ["idle", "stored", "idle"], "odc", False),
+            (2, ["stored", "idle", "idle", "stored"], "odoc", False),
+            (2, ["stored", "idle", "stored"], "odo", False),
+            (4, ["stored"] * 4, "odoo", False),
+            (1, ["idle", "stored"], "od", False),
+            (2, ["idle", "idle", "adapter failed"], "odc", True),
+            (2, ["idle", RuntimeError("private")], "od", True),
+            (2, ["idle", "idle", RuntimeError("private")], "odc", True),
+        ):
+            with self.subTest(outcomes=outcomes), patch.object(
+                evidence_worker, "run_one", side_effect=outcomes
+            ) as run, patch("builtins.print") as log:
+                self.assertEqual(evidence_worker.run_scheduled_operations(batch), failed)
+                self.assertEqual([c.kwargs for c in run.call_args_list],
+                                 [{dict(o="operations", d="developer_docs", c="crossref")[k]: True}
+                                  for k in expected])
+                self.assertNotIn("private", str(log.call_args_list))
+
+    def test_no_crossref_fallback_with_token_or_missing_schedule_identity(self):
+        for changes in ({"SAL_GITHUB_READ_TOKEN": "fixture"}, {"GITHUB_RUN_ID": ""},
+                        {"GITHUB_RUN_ATTEMPT": ""}, {"GITHUB_RUN_ID": "bad"}, {"GITHUB_EVENT_NAME": "workflow_dispatch"}):
+            with self.subTest(changes=changes), patch.dict(os.environ, {**self.hosted, **changes}, clear=True), patch.object(
+                evidence_worker, "run_one", return_value="idle"
+            ) as run:
+                self.assertFalse(evidence_worker.run_scheduled_operations(4))
+                self.assertEqual(run.call_count, 2)
+
+    @patch.dict(os.environ, hosted, clear=True)
+    def test_one_time_crossref_rpc_is_scoped_and_has_no_hosted_receipt(self):
+        doi = "10.1093/mind/lix.236.433"
+        job = {"id": "00000000-0000-0000-0000-000000000001",
+               "lease_id": "00000000-0000-0000-0000-000000000002", "tool": "crossref_doi",
+               "category": "research", "evidence": {"doi": doi}}
+        for tool in ("crossref_doi", "git_revision"):
+            with self.subTest(tool=tool), patch.object(evidence_worker, "sql", side_effect=[
+                "null", "null", json.dumps({**job, "tool": tool}), "t"
+            ]) as sql, patch.object(evidence_worker, "bibliography", return_value={"doi": doi}) as read, patch.object(
+                evidence_worker, "execute_read_only"
+            ) as broad, patch("builtins.print"):
+                self.assertEqual(evidence_worker.run_scheduled_operations(2), tool != "crossref_doi")
+                self.assertEqual(sql.call_count, 4)
+                self.assertEqual(sql.call_args_list[2].args,
+                                 ("SELECT CASE WHEN to_regprocedure('sal_ops.one_time_crossref_authority(sal_ops.jobs)') "
+                                  "IS NOT NULL THEN coalesce(sal_ops.claim_crossref_evidence_job()::text,'null') ELSE 'null' END;",))
+                self.assertFalse(sql.call_args_list[2].kwargs)
+                self.assertIn("finish_evidence_job", sql.call_args.args[0])
+                broad.assert_not_called()
+                if tool == "crossref_doi":
+                    read.assert_called_once_with(doi)
+                else:
+                    read.assert_not_called()
 
     def test_scheduled_mode_refuses_manual_dispatch(self):
         with patch("sys.argv", ["evidence_worker", "--scheduled-operations"]), patch.dict(
