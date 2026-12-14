@@ -1,0 +1,57 @@
+# Swapnil AI Labs — Sellbird configuration template
+# Copy to the upstream checkout as sellbird.local.yaml. Keep local data private.
+# Set sender email, OAuth credentials and postal address locally; never commit them.
+persona:
+  name: "Swapnil Mandloi"
+  company: "Swapnil AI Labs"
+  role: "Founder | AI Automation Engineer"
+  email: ""
+  tone: "concise, practical, professional"
+product:
+  name: "Swapnil AI Labs"
+  description: "We build AI workflows that handle repetitive work in the tools your team already uses."
+  key_benefits:
+    - "AI workflow and system integration"
+    - "Finance and operations exception handling"
+    - "White-label automation implementation"
+  offer:
+    entry: "A scoped workflow review or synthetic-data demonstration"
+    goal: "get_reply"
+    booking_method: "ask_preference"
+icp:
+  industries: ["B2B SaaS", "Accounting", "Digital Agency", "Recruiting", "Healthcare administration", "E-commerce"]
+  company_size: "2-200 employees"
+  titles: ["Founder", "CEO", "COO", "Head of Operations", "CTO", "Head of Finance", "Head of Growth"]
+  geography: ["United Kingdom", "United States", "United Arab Emirates", "Australia", "Canada", "Singapore", "Germany"]
+channels:
+  email:
+    enabled: false
+    provider: "gmail"
+    max_daily_sends: 2
+    require_approval: true
+    send_to_risky: false
+    min_write_score: 80
+    max_bounce_rate: 0.05
+    send_window:
+      start: "09:00"
+      end: "17:00"
+      weekdays_only: true
+      recipient_timezone: true
+  linkedin:
+    enabled: false
+usage:
+  max_daily_claude_percent: 30
+  heartbeat_interval_minutes: 60
+  quiet_hours:
+    start: "22:00"
+    end: "07:00"
+    timezone: "Asia/Kolkata"
+compliance:
+  postal_address: ""
+  opt_out_line: "If this is not relevant, let me know and I will not contact you again."
+  do_not_contact: []
+  precleared:
+    enabled: false
+writer:
+  email_rules: "skills/sal_email_rules.md"
+  sequence_length: 1
