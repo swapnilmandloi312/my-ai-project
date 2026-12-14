@@ -1,5 +1,5 @@
 -- Disposable integration fixture, after the full Founder scheduler migration
--- chain and 017, 038, 071, 076, 080. Runs the real fallback and independent
+-- chain including the Docs lane, failure backoff and 087. Runs the real fallback and independent
 -- verifier. Only provider responses and cron control rows are simulated.
 -- This LAST test uses multiple transactions to preserve the real now() event
 -- default. Use only on a disposable CI database, then discard the database.
@@ -109,6 +109,7 @@ DECLARE w constant uuid:='11111111-1111-1111-1111-111111111111';
  initial constant bigint:=8801; later constant bigint:=8802;
  initial_receipt text:='9'||lpad(initial::text,18,'0')||':1';
  later_receipt text:='9'||lpad(later::text,18,'0')||':1';
+ response jsonb;
 BEGIN
  -- Alter only this disposable fixture's due time, not the real clock or any
  -- execution gate. Change the mock provider observation for the later cycle.
@@ -127,6 +128,29 @@ BEGIN
  OR (SELECT count(*) FROM sal_ops.company_task_reviews WHERE workspace_id=w AND task_id LIKE 'ceo-readiness-%')<>3
  OR (SELECT count(*) FROM sal_ops.run_reports WHERE workspace_id=w AND run_id='ceo-readiness-source-brief')<>1
  THEN RAISE EXCEPTION 'later independent comparison or idempotency failed'; END IF;
+ IF (SELECT sum(jsonb_array_length(s.sources)) FROM sal_ops.readiness_memory_sources(w) s) IS DISTINCT FROM 3
+ OR EXISTS (SELECT FROM sal_ops.readiness_memory_sources(gen_random_uuid()))
+ OR has_function_privilege('sal_hourly_worker','sal_ops.readiness_memory_sources(uuid)','EXECUTE')
+ THEN RAISE EXCEPTION 'readiness memory failed to link three verified reviews with tenant isolation'; END IF;
+ IF has_function_privilege('authenticated','sal_ops.readiness_memory_sources(uuid)','EXECUTE')
+ OR NOT has_function_privilege('authenticated','public.sal_read_verified_company_memory(text)','EXECUTE')
+ THEN RAISE EXCEPTION 'memory API ACL changed'; END IF;
+ PERFORM set_config('request.jwt.claim.sub','aaaaaaaa-0000-0000-0000-000000000001',true);
+ response:=public.sal_read_verified_company_memory('test-workspace');
+ IF NOT EXISTS(SELECT FROM jsonb_array_elements(response) m
+  WHERE m->>'category'='market_research' AND m->>'run_id'=later_receipt
+  AND jsonb_array_length(m->'readiness_sources')=2
+  AND EXISTS(SELECT FROM jsonb_array_elements(m->'readiness_sources') s
+   WHERE s->>'task_id'='ceo-readiness-market' AND s->>'run_id'=initial_receipt))
+ OR NOT EXISTS(SELECT FROM jsonb_array_elements(response) m
+  WHERE m->>'category'='research' AND jsonb_array_length(m->'readiness_sources')=1)
+ THEN RAISE EXCEPTION 'member memory API lost historical readiness evidence'; END IF;
+ PERFORM set_config('request.jwt.claim.sub',gen_random_uuid()::text,true);
+ BEGIN
+  PERFORM public.sal_read_verified_company_memory('test-workspace');
+  RAISE EXCEPTION 'non-member read company memory';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
  IF has_function_privilege('sal_hourly_worker','sal_ops.run_research_readiness_objective(text)','EXECUTE')
  OR has_table_privilege('sal_hourly_worker','sal_ops.research_readiness_claims','INSERT')
  OR has_table_privilege('authenticated','sal_ops.research_readiness_claims','INSERT')

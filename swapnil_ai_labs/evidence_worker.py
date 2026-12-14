@@ -116,6 +116,13 @@ def run_one(checkout=None, *, public_github=False, operations=False, crossref=Fa
                 "SELECT coalesce(sal_ops.claim_hosted_operations_evidence(:'run')::text,'null');",
                 run=f"{run_id}:{attempt}",
             )
+        elif developer_docs and event == "schedule":
+            if not run_id or not attempt:
+                raise ValueError("missing hosted invocation")
+            raw = sql(
+                "SELECT coalesce(sal_ops.claim_hosted_developer_docs_evidence(:'run')::text,'null');",
+                run=f"{run_id}:{attempt}",
+            )
         else:
             raw = sql(claim)
         job = json.loads(raw)

@@ -121,14 +121,31 @@ EVIDENCE_SCHEDULES=true
             self.assertEqual(error.exception.code, 2)
             run.assert_not_called()
 
-    def test_scheduled_mode_keeps_docs_on_the_existing_approval_claim(self):
+    def test_scheduled_docs_bind_run_and_attempt_to_the_claim(self):
         with patch.dict(os.environ, {
             "GITHUB_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": "2", "GITHUB_EVENT_NAME": "schedule",
         }), patch.object(evidence_worker, "sql", return_value="null") as sql:
             self.assertEqual(evidence_worker.run_one(developer_docs=True), "idle")
             sql.assert_called_once_with(
-                "SELECT coalesce(sal_ops.claim_developer_docs_job()::text,'null');"
+                "SELECT coalesce(sal_ops.claim_hosted_developer_docs_evidence(:'run')::text,'null');",
+                run="123:2",
             )
+
+    def test_scheduled_docs_fail_closed_without_run_identity(self):
+        with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "schedule"}, clear=True), patch.object(
+            evidence_worker, "sql"
+        ) as sql:
+            with self.assertRaisesRegex(evidence_worker.WorkerStageError, "^claim$"):
+                evidence_worker.run_one(developer_docs=True)
+            sql.assert_not_called()
+
+    def test_manual_docs_keep_the_existing_one_time_claim(self):
+        with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "workflow_dispatch",
+                                     "GITHUB_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": "1"}), patch.object(
+            evidence_worker, "sql", return_value="null"
+        ) as sql:
+            self.assertEqual(evidence_worker.run_one(developer_docs=True), "idle")
+            sql.assert_called_once_with("SELECT coalesce(sal_ops.claim_developer_docs_job()::text,'null');")
 
     def assert_one_job(self, mode, adapter):
         yaml = WORKFLOW.read_text()
