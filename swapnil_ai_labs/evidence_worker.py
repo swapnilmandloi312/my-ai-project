@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 from subprocess import TimeoutExpired
 from uuid import UUID
 
@@ -131,6 +132,8 @@ def run_one(checkout=None, *, public_github=False, operations=False, crossref=Fa
     if job is None:
         return "idle"
     try:
+        if crossref and job["tool"] != "crossref_doi":
+            raise ValueError("unexpected Research route")
         if job["tool"] in {"workspace_operations", "developer_docs_manifest"}:
             result = leased_deliverable(job)
         elif job["tool"] == "crossref_doi":
@@ -167,7 +170,7 @@ def run_one(checkout=None, *, public_github=False, operations=False, crossref=Fa
 
 
 def run_scheduled_operations(batch):
-    """Share the existing Operations batch with one approved Docs claim."""
+    """Prefer Operations and Docs. Offer one spare slot to approved DOI work."""
     def run_route(route, **scope):
         try:
             outcome = run_one(**scope)
@@ -195,6 +198,15 @@ def run_scheduled_operations(batch):
             failed |= op_failed
             if not op_started:
                 break
+            available -= 1
+
+    # A failed claim can already have consumed capacity. Never infer spare
+    # capacity from an error. Crossref stays on the scoped one-time RPC.
+    if (available > 0 and not failed and os.environ.get("GITHUB_EVENT_NAME") == "schedule"
+            and re.fullmatch(r"[0-9]{1,20}", os.environ.get("GITHUB_RUN_ID", ""))
+            and re.fullmatch(r"[0-9]{1,6}", os.environ.get("GITHUB_RUN_ATTEMPT", ""))
+            and "SAL_GITHUB_READ_TOKEN" not in os.environ):
+        _, failed = run_route("crossref", crossref=True)
     return failed
 
 
