@@ -162,7 +162,8 @@ EVIDENCE_SCHEDULES=true
                 self.assertEqual(evidence_worker.run_scheduled_operations(2), tool != "crossref_doi")
                 self.assertEqual(sql.call_count, 4)
                 self.assertEqual(sql.call_args_list[2].args,
-                                 ("SELECT coalesce(sal_ops.claim_crossref_evidence_job()::text,'null');",))
+                                 ("SELECT CASE WHEN to_regprocedure('sal_ops.one_time_crossref_authority(sal_ops.jobs)') "
+                                  "IS NOT NULL THEN coalesce(sal_ops.claim_crossref_evidence_job()::text,'null') ELSE 'null' END;",))
                 self.assertFalse(sql.call_args_list[2].kwargs)
                 self.assertIn("finish_evidence_job", sql.call_args.args[0])
                 broad.assert_not_called()

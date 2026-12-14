@@ -112,6 +112,12 @@ def run_one(checkout=None, *, public_github=False, operations=False, crossref=Fa
                 "SELECT coalesce(sal_ops.claim_hosted_github_evidence(:'run', :'event')::text,'null');",
                 run=f"{run_id}:{attempt}", event=event,
             )
+        elif crossref and event == "schedule":
+            # Do not fall back to the older RPC before migration 094 is installed.
+            raw = sql(
+                "SELECT CASE WHEN to_regprocedure('sal_ops.one_time_crossref_authority(sal_ops.jobs)') "
+                "IS NOT NULL THEN coalesce(sal_ops.claim_crossref_evidence_job()::text,'null') ELSE 'null' END;"
+            )
         elif operations and run_id and attempt and event == "schedule":
             raw = sql(
                 "SELECT coalesce(sal_ops.claim_hosted_operations_evidence(:'run')::text,'null');",
