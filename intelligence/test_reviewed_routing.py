@@ -2,6 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from intelligence.memory import Memory
 from intelligence import reviewed_routing as lesson
@@ -45,6 +46,16 @@ class ReviewedRouting(unittest.TestCase):
         later = lesson.recommend(reader, "demo", self.task, authorized=True, now=10)
         self.assertEqual([baseline["department"], later["department"]], ["finance", "finance"])
         self.assertEqual([baseline["classifier_calls"], later["classifier_calls"]], [1, 0])
+
+    def test_cached_review_rejects_dataset_drift_before_recommendation(self):
+        self.record()
+        self.assertEqual(self.outcome()["strategy"], "adaptive")
+        changed = Path(self.tmp.name) / "changed.json"
+        changed.write_bytes(routing_holdout.DATA.read_bytes() + b" ")
+        with patch.object(routing_holdout, "DATA", changed):
+            with self.assertRaisesRegex(ValueError, "routing holdout digest mismatch"):
+                self.outcome()
+        self.assertEqual(self.outcome()["strategy"], "adaptive")
 
     def test_scoped_review_and_invalidation(self):
         for fields in [{"evaluation_id": "old"}, {"reviewer": "Fixture-Engineer"},
