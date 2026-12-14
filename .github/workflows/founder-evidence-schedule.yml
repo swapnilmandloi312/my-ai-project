@@ -212,5 +212,12 @@ jobs:
           cd deployment/supabase
           psql -X -v ON_ERROR_STOP=1 -f 087_readiness_memory_link.sql
           psql -X -v ON_ERROR_STOP=1 -f test_research_readiness_integration.sql
+      - name: Race two scoped workers against one available lease across forty profiles
+        run: |
+          createdb --template="$PGDATABASE" sal_claim_race
+          PYTHONPATH=. python deployment/supabase/test_forty_profile_claim_race.py
+      - name: Verify administrator-pinned Finance and Finance Ops snapshots
+        run: |
+          cd deployment/supabase
           psql -X -v ON_ERROR_STOP=1 -f 092_scoped_finance_recurrence.sql
           psql -X -v ON_ERROR_STOP=1 -f test_scoped_finance_recurrence.sql
