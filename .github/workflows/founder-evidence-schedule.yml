@@ -212,3 +212,5 @@ jobs:
           cd deployment/supabase
           psql -X -v ON_ERROR_STOP=1 -f 087_readiness_memory_link.sql
           psql -X -v ON_ERROR_STOP=1 -f test_research_readiness_integration.sql
+          psql -X -v ON_ERROR_STOP=1 -f 092_scoped_finance_recurrence.sql
+          psql -X -v ON_ERROR_STOP=1 -f test_scoped_finance_recurrence.sql
