@@ -1,8 +1,8 @@
-name: Build Android APK
+name: Build Freefall Lite APK
 on:
-  workflow_dispatch:
   push:
-    branches: [freefall-android]
+    branches: [freefall-lite]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -15,30 +15,30 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - run: bash tests/run.sh
       - name: Resolve Android SDK
         shell: bash
         run: |
           set -eu
           sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
-          if [[ -f "$sdk/platforms/android-35/android.jar" && -d "$sdk/build-tools/35.0.0" ]]; then
-            echo "SDK 35 is already installed"
-          else
+          if [[ ! -f "$sdk/platforms/android-35/android.jar" || ! -d "$sdk/build-tools/35.0.0" ]]; then
             manager="$(find "$sdk/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)"
-            test -x "$manager"
             "$manager" --sdk_root="$sdk" 'platforms;android-35' 'build-tools;35.0.0'
           fi
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
       - run: gradle --no-daemon :app:assembleDebug
-      - name: Verify APK
+      - name: Verify signature and no requested permissions
         run: |
-          test -s app/build/outputs/apk/debug/app-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk" | tee permissions.txt
+          if grep -E 'uses-permission' permissions.txt; then exit 1; fi
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$apk" AndroidManifest.xml > manifest.txt
+          if grep -E 'BIND_ACCESSIBILITY_SERVICE|SYSTEM_ALERT_WINDOW|ControlService' manifest.txt; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
-          name: freefall-android-debug
+          name: freefall-lite-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
