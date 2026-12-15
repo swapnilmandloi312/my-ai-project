@@ -1,4 +1,4 @@
 <resources>
-<style name="AppTheme" parent="android:style/Theme.Material.NoActionBar"><item name="android:fontFamily">sans</item><item name="android:windowLightStatusBar">false</item><item name="android:statusBarColor">#0D1117</item><item name="android:navigationBarColor">#0D1117</item><item name="android:windowBackground">#0D1117</item><item name="android:colorAccent">#00F5D4</item></style>
+<style name="AppTheme" parent="android:style/Theme.Material.NoActionBar"><item name="android:fontFamily">sans</item><item name="android:windowActionModeOverlay">true</item><item name="android:windowSoftInputMode">adjustResize</item><item name="android:windowLightStatusBar">false</item><item name="android:statusBarColor">#080D15</item><item name="android:navigationBarColor">#080D15</item><item name="android:windowBackground">#080D15</item><item name="android:colorAccent">#54F2D3</item></style>
 <string name="service_description">Freefall reads visible accessibility labels and executes a single command only when you approve it. No background screen recording. Disable any time in Settings.</string>
 </resources>

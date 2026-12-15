@@ -4,30 +4,28 @@ import android.content.Intent;
 import android.content.pm.*;
 import android.net.Uri;
 import android.os.Bundle;
+import android.text.*;
+import android.view.*;
 import android.widget.*;
 import java.util.*;
 public final class InventoryActivity extends Activity{
- private LinearLayout rows;private TextView summary;private Button scan;
- @Override public void onCreate(Bundle b){super.onCreate(b);ScrollView sc=new ScrollView(this);sc.setFitsSystemWindows(true);LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(20),dp(24),dp(20),dp(24));root.setBackgroundColor(0xff0d1117);sc.addView(root);setContentView(sc);
- root.addView(label("FREEFALL / CAPABILITY DISCOVERY",22,0xff00f5d4));
- root.addView(label("Discover launchable apps visible to Android. No private app data is read; inventory stays in memory and is not uploaded. Handler observations are not verified task support. Unknown apps are manual-only.",14,0xffb0beca));
- scan=new Button(this);scan.setText("Scan / refresh installed apps");scan.setOnClickListener(v->discover());root.addView(scan);
- summary=label("Scan not started.",15,0xffffffff);root.addView(summary);rows=new LinearLayout(this);rows.setOrientation(1);root.addView(rows);}
- private int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
- private TextView label(String s,int size,int c){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(c);t.setPadding(0,dp(7),0,dp(7));return t;}
+ private StudioUI ui;private LinearLayout rows,stats;private TextView summary;private Button scan;private EditText filter;private final ArrayList<CapabilityProfile> list=new ArrayList<>();private int mode=0;private boolean scanning;
+ @Override public void onCreate(Bundle b){super.onCreate(b);ui=new StudioUI(this);LinearLayout shell=ui.col();shell.setBackgroundColor(StudioUI.BG);setContentView(shell);ui.insets(shell);LinearLayout head=ui.row();head.setPadding(ui.dp(16),ui.dp(8),ui.dp(16),ui.dp(8));head.addView(ui.button("← Back",false,()->finish()));TextView brand=ui.text("APP INTELLIGENCE",12,StudioUI.TEAL,true);brand.setGravity(Gravity.END);head.addView(brand,new LinearLayout.LayoutParams(0,-2,1));shell.addView(head);
+ ScrollView sc=new ScrollView(this);sc.setFillViewport(true);LinearLayout root=ui.col();root.setPadding(ui.dp(20),ui.dp(6),ui.dp(20),ui.dp(20));sc.addView(root);shell.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
+ root.addView(ui.text("Your apps",32,StudioUI.TEXT,true));ui.add(root,ui.text("Local capability inventory. Discovery does not grant control.",14,StudioUI.MUTED,false),4);
+ scan=ui.button("Scan / refresh apps",true,()->discover());ui.add(root,scan,14);
+ summary=ui.text("Ready to discover visible apps.",14,StudioUI.MUTED,false);ui.add(root,summary,10);stats=ui.row();ui.add(root,stats,12);
+ filter=new EditText(this);filter.setSingleLine(true);filter.setHint("Search apps or packages");filter.setTextColor(StudioUI.TEXT);filter.setHintTextColor(StudioUI.MUTED);filter.setTextSize(15);filter.setPadding(ui.dp(12),ui.dp(12),ui.dp(12),ui.dp(12));filter.setBackground(ui.bg(StudioUI.SURFACE,14,StudioUI.BORDER));ui.add(root,filter,14);
+ filter.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){render();}public void afterTextChanged(Editable e){}});
+ LinearLayout opts=ui.row();ui.add(root,opts,8);ui.pair(opts,ui.button("All apps",false,()->{mode=0;render();}),ui.button("Registered only",false,()->{mode=1;render();}));
+ rows=ui.col();ui.add(root,rows,10);ui.add(root,ui.text("Only observed handlers and registered routes are shown. No private app data or automatic probing.",12,StudioUI.MUTED,false),12);discover();}
  private boolean handler(PackageManager pm,Intent i,String p){try{return !pm.queryIntentActivities(i.setPackage(p),PackageManager.MATCH_DEFAULT_ONLY).isEmpty();}catch(RuntimeException e){return false;}}
- private void discover(){scan.setEnabled(false);summary.setText("Discovering visible launcher apps…");new Thread(()->{try{
- PackageManager pm=getPackageManager();TreeMap<String,CapabilityProfile> found=new TreeMap<>();
- Intent launcher=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
- for(ResolveInfo ri:pm.queryIntentActivities(launcher,0)){if(ri.activityInfo==null)continue;String p=ri.activityInfo.packageName;if(p.equals(getPackageName())||found.containsKey(p))continue;
- String version="unknown";try{PackageInfo pi=pm.getPackageInfo(p,0);version=(pi.versionName==null?"":pi.versionName)+"/"+(android.os.Build.VERSION.SDK_INT>=28?pi.getLongVersionCode():pi.versionCode);}catch(PackageManager.NameNotFoundException ignored){}
- boolean share=handler(pm,new Intent(Intent.ACTION_SEND).setType("text/plain"),p);
- boolean web=handler(pm,new Intent(Intent.ACTION_VIEW,Uri.parse("https://example.com")).addCategory(Intent.CATEGORY_BROWSABLE),p);
- found.put(p,new CapabilityProfile(p,ri.loadLabel(pm).toString(),version,share,web));}
- ArrayList<CapabilityProfile> list=new ArrayList<>(found.values());list.sort(Comparator.comparing((CapabilityProfile p)->p.label,String.CASE_INSENSITIVE_ORDER));
- runOnUiThread(()->{if(isDestroyed())return;rows.removeAllViews();int manual=0,route=0,launch=0;for(CapabilityProfile p:list){if(p.level==CapabilityProfile.Level.MANUAL)manual++;else if(p.level==CapabilityProfile.Level.ROUTE)route++;else launch++;
- String state=p.level==CapabilityProfile.Level.MANUAL?"MANUAL ONLY — no operator actions":p.level==CapabilityProfile.Level.ROUTE?"ROUTE REGISTERED — not device verified":"LAUNCH REGISTERED — not device verified";
- rows.addView(label(p.label+"  /  "+state+"\n"+p.key()+"\nRegistered: "+(p.actions.isEmpty()?"none":String.join(", ",p.actions))+"\nObserved handlers: "+(p.shareHandler?"text share ":"")+(p.webHandler?"web link":"")+(p.shareHandler||p.webHandler?" (unverified)":"none"),14,p.level==CapabilityProfile.Level.MANUAL?0xffb0beca:0xff00f5d4));}
- summary.setText(list.size()+" visible launchable apps\n"+route+" route registered | "+launch+" launch registered | "+manual+" manual only");scan.setEnabled(true);});
- }catch(Exception e){runOnUiThread(()->{if(!isDestroyed()){summary.setText("Discovery failed; retry.");scan.setEnabled(true);}});}}).start();}
+ private void metric(String n,String title){LinearLayout c=ui.card();c.setPadding(ui.dp(10),ui.dp(10),ui.dp(10),ui.dp(10));c.addView(ui.text(n,22,StudioUI.TEAL,true));c.addView(ui.text(title,11,StudioUI.MUTED,false));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.rightMargin=ui.dp(4);stats.addView(c,p);}
+ private void render(){if(rows==null||filter==null)return;rows.removeAllViews();String q=filter.getText().toString().trim().toLowerCase(Locale.ROOT);int count=0;for(CapabilityProfile p:list){if(mode==1&&p.level==CapabilityProfile.Level.MANUAL)continue;if(!(p.label+" "+p.pkg).toLowerCase(Locale.ROOT).contains(q))continue;count++;LinearLayout c=ui.card();LinearLayout r=ui.row();ImageView icon=new ImageView(this);try{icon.setImageDrawable(getPackageManager().getApplicationIcon(p.pkg));}catch(Exception ignored){icon.setImageResource(android.R.drawable.sym_def_app_icon);}LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(ui.dp(42),ui.dp(42));ip.rightMargin=ui.dp(12);r.addView(icon,ip);
+ LinearLayout labels=ui.col();labels.addView(ui.text(p.label,16,StudioUI.TEXT,true));String state=p.level==CapabilityProfile.Level.MANUAL?"Manual only":p.level==CapabilityProfile.Level.ROUTE?"Registered routes":"Launch only";labels.addView(ui.text(state,12,p.level==CapabilityProfile.Level.MANUAL?StudioUI.MUTED:StudioUI.TEAL,true));r.addView(labels,new LinearLayout.LayoutParams(0,-2,1));c.addView(r);ui.add(c,ui.text(p.actions.isEmpty()?"No automated actions":String.join(" · ",p.actions)+" (unverified)",13,StudioUI.MUTED,false),8);ui.add(c,ui.text(p.key(),11,StudioUI.MUTED,false),4);ui.add(c,ui.text("Observed: "+(p.shareHandler?"text share ":"")+(p.webHandler?"web link":"")+(!p.shareHandler&&!p.webHandler?"none":""),11,StudioUI.MUTED,false),2);ui.add(rows,c,8);}
+ if(count==0&&!scanning)rows.addView(ui.text("No matching apps.",14,StudioUI.MUTED,false));}
+ private void discover(){if(scanning)return;scanning=true;scan.setEnabled(false);summary.setText("Discovering visible launcher apps…");new Thread(()->{try{PackageManager pm=getPackageManager();TreeMap<String,CapabilityProfile> found=new TreeMap<>();Intent launcher=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+ for(ResolveInfo ri:pm.queryIntentActivities(launcher,0)){if(ri.activityInfo==null)continue;String p=ri.activityInfo.packageName;if(p.equals(getPackageName())||found.containsKey(p))continue;String version="unknown";try{PackageInfo pi=pm.getPackageInfo(p,0);version=(pi.versionName==null?"":pi.versionName)+"/"+(android.os.Build.VERSION.SDK_INT>=28?pi.getLongVersionCode():pi.versionCode);}catch(PackageManager.NameNotFoundException ignored){}boolean share=handler(pm,new Intent(Intent.ACTION_SEND).setType("text/plain"),p);boolean web=handler(pm,new Intent(Intent.ACTION_VIEW,Uri.parse("https://example.com")).addCategory(Intent.CATEGORY_BROWSABLE),p);found.put(p,new CapabilityProfile(p,ri.loadLabel(pm).toString(),version,share,web));}
+ ArrayList<CapabilityProfile> data=new ArrayList<>(found.values());data.sort(Comparator.comparing((CapabilityProfile p)->p.label,String.CASE_INSENSITIVE_ORDER));runOnUiThread(()->{if(isDestroyed())return;list.clear();list.addAll(data);int registered=0;for(CapabilityProfile p:list)if(p.level!=CapabilityProfile.Level.MANUAL)registered++;stats.removeAllViews();metric(""+list.size(),"Discovered");metric(""+registered,"Registered");metric(""+(list.size()-registered),"Manual only");summary.setText("Scan finished · launcher-visible apps only");scanning=false;scan.setEnabled(true);render();});
+ }catch(Exception e){runOnUiThread(()->{if(!isDestroyed()){summary.setText("Discovery failed; retry.");scanning=false;scan.setEnabled(true);}});}}).start();}
 }
