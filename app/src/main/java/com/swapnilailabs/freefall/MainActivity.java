@@ -16,13 +16,13 @@ public final class MainActivity extends Activity {
  ScrollView sc=new ScrollView(this);sc.setFitsSystemWindows(true);
  LinearLayout body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(24),dp(32),dp(24),dp(24));body.setBackgroundColor(0xff0d1117);sc.addView(body);setContentView(sc);
  body.addView(label("SWAPNIL AI LABS / EXPERIMENT 01",13,0xff00f5d4));
- body.addView(label("FREEFALL\nLite",42,0xffffffff));body.addView(label("Voice commands. Explicit approval.",18,0xffa9b8c9));
- body.addView(label("No accessibility service, screen capture, overlay, or app network permission. Android's speech provider may use the network.",14,0xffa9b8c9));
+ body.addView(label("FREEFALL\nVision",42,0xffffffff));body.addView(label("Voice commands. Explicit approval.",18,0xffa9b8c9));
+ button(body,"Open screen assistant",v->startActivity(new Intent(this,VisionActivity.class)));body.addView(label("Screen assistant uses explicit sharing consent. No accessibility service or overlay. Android speech may use the network.",14,0xffa9b8c9));
  input=new EditText(this);input.setHint("Open Chrome");input.setHintTextColor(0xff8796a8);input.setTextColor(0xffffffff);input.setMaxLines(3);body.addView(input);
  button(body,"Speak command",v->voice());button(body,"Keyboard microphone / type",v->keyboard());button(body,"Review command",v->review());button(body,"Choose installed app",v->choose());
  status=label("READY",14,0xff00f5d4);body.addView(status);
  body.addView(label("TRY THESE\nOpen Chrome\nOpen YouTube\nSearch Android automation\nMap Pune railway station\nDraft message Hello there\nGo home",16,0xffa9b8c9));
- body.addView(label("Lite launches Android intents only. It cannot inspect or control other apps, send messages automatically, or perform LLM reasoning.",14,0xffa9b8c9));
+ body.addView(label("Direct commands use approved Android intents. Screen assistant can provide AI guidance, not autonomous taps or typing.",14,0xffa9b8c9));
  }
  private int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
  private TextView label(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setPadding(0,dp(8),0,dp(8));return t;}
