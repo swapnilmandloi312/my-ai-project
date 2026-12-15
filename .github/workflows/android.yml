@@ -27,6 +27,11 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: bash tests/run.sh
+      - name: Test direct voice routes and app allowlist
+        run: |
+          tmp=$(mktemp -d)
+          javac -d "$tmp" app/src/main/java/com/swapnilailabs/freefall/TaskRoute.java tests/TaskRouteTest.java
+          java -cp "$tmp" com.swapnilailabs.freefall.TaskRouteTest
       - run: gradle --no-daemon :app:assembleDebug
       - name: Verify signature and manifest
         run: |
@@ -34,8 +39,9 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$apk" AndroidManifest.xml > manifest.txt
           if grep -E 'BIND_ACCESSIBILITY_SERVICE|SYSTEM_ALERT_WINDOW|ControlService' manifest.txt; then exit 1; fi
+      - run: cp app/build/outputs/apk/debug/app-debug.apk Freefall-Vision-0.3.1.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: freefall-vision-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: freefall-vision-v0.3.1
+          path: Freefall-Vision-0.3.1.apk
           if-no-files-found: error
