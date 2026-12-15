@@ -16,8 +16,8 @@ public final class MainActivity extends Activity {
  ScrollView sc=new ScrollView(this);sc.setFitsSystemWindows(true);
  LinearLayout body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(24),dp(32),dp(24),dp(24));body.setBackgroundColor(0xff0d1117);sc.addView(body);setContentView(sc);
  body.addView(label("SWAPNIL AI LABS / EXPERIMENT 01",13,0xff00f5d4));
- body.addView(label("FREEFALL\nVision",42,0xffffffff));body.addView(label("Speak. Search. Launch.",18,0xffa9b8c9));
- button(body,"Open screen assistant",v->startActivity(new Intent(this,VisionActivity.class)));body.addView(label("Screen assistant uses explicit sharing consent. No accessibility service or overlay. Android speech may use the network.",14,0xffa9b8c9));
+ body.addView(label("FREEFALL\nUniversal",42,0xffffffff));body.addView(label("Speak. Search. Launch.",18,0xffa9b8c9));
+ button(body,"Discover installed apps",v->startActivity(new Intent(this,InventoryActivity.class)));button(body,"Open screen assistant",v->startActivity(new Intent(this,VisionActivity.class)));body.addView(label("Screen assistant uses explicit sharing consent. No accessibility service or overlay. Android speech may use the network.",14,0xffa9b8c9));
  input=new EditText(this);input.setHint("Open Chrome");input.setHintTextColor(0xff8796a8);input.setTextColor(0xffffffff);input.setMaxLines(3);body.addView(input);
  direct=new CheckBox(this);direct.setText("Direct voice mode (approved apps only)");direct.setTextColor(0xffffffff);body.addView(direct);button(body,"Speak command",v->voice());button(body,"Keyboard microphone / type",v->keyboard());button(body,"Run typed command",v->runCommand());button(body,"Choose installed app",v->choose());
  status=label("READY",14,0xff00f5d4);body.addView(status);
@@ -49,6 +49,6 @@ public final class MainActivity extends Activity {
    }
  }
  if(action==null){status.setText("Blocked or unsupported. Try an approved app or a supported search. No banking or payment actions.");return;}
- try{startActivity(action);status.setText("Executed: "+raw);}catch(Exception e){status.setText("Approved target app unavailable. No alternative app was opened.");}
+ try{startActivity(action);status.setText("Intent launched; outcome unverified: "+raw);}catch(Exception e){status.setText("Approved target app unavailable. No alternative app was opened.");}
  }
 }
