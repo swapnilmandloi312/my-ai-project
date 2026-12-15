@@ -1,7 +1,7 @@
-name: Build Freefall Vision APK
+name: Build Freefall Operator
 on:
   push:
-    branches: [freefall-vision]
+    branches: [freefall-operator]
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,6 +15,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Test policy
+        run: |
+          tmp=$(mktemp -d)
+          javac -d "$tmp" app/src/main/java/com/swapnilailabs/freefall/OperatorRules.java tests/OperatorRulesTest.java
+          java -cp "$tmp" com.swapnilailabs.freefall.OperatorRulesTest
       - name: Resolve SDK
         run: |
           sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
@@ -26,22 +31,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: bash tests/run.sh
-      - name: Test direct voice routes and app allowlist
-        run: |
-          tmp=$(mktemp -d)
-          javac -d "$tmp" app/src/main/java/com/swapnilailabs/freefall/TaskRoute.java tests/TaskRouteTest.java
-          java -cp "$tmp" com.swapnilailabs.freefall.TaskRouteTest
       - run: gradle --no-daemon :app:assembleDebug
-      - name: Verify signature and manifest
+      - name: Verify APK
         run: |
           apk=app/build/outputs/apk/debug/app-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$apk" AndroidManifest.xml > manifest.txt
-          if grep -E 'BIND_ACCESSIBILITY_SERVICE|SYSTEM_ALERT_WINDOW|ControlService' manifest.txt; then exit 1; fi
-      - run: cp app/build/outputs/apk/debug/app-debug.apk Freefall-Vision-0.3.1.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk" | tee permissions.txt
+          if grep 'uses-permission' permissions.txt; then exit 1; fi
+          cp "$apk" Freefall-Operator-0.4.0.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: freefall-vision-v0.3.1
-          path: Freefall-Vision-0.3.1.apk
+          name: freefall-operator-v0.4.0
+          path: Freefall-Operator-0.4.0.apk
           if-no-files-found: error
