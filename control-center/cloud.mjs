@@ -123,18 +123,20 @@ async function renderBusiness(role){
       const panel=document.createElement("details"), summary=document.createElement("summary");
       summary.textContent=heading;
       panel.append(summary);
-      panel.open=index===0;
+      panel.open=index===0 || live[index].length>0;
       root.append(panel);
       const rows=keys.map(label=>[label,facts.get(label)==='Actual unknown'?
         'Unknown · no verified source or timestamp':facts.get(label)]);
       for(const i of live[index]){
         const [label,value]=metrics[i];
-        rows.push([label,value+' · Business overview · fetched '+new Date().toISOString()+' · See source for verification']);
+        rows.push([label,value,'Business overview · fetched '+new Date().toISOString()+' · '+(i===5?'Delivery unverified':'Authenticated snapshot')]);
       }
-      for(const [label,value] of rows){
+      for(const [label,value,source] of rows){
       const item=document.createElement("article"), title=document.createElement("strong"), detail=document.createElement("span");
       item.className="gate";title.textContent=label;detail.textContent=value;
-      item.append(title,detail);panel.append(item);
+      item.append(title,detail);
+      if(source){const note=document.createElement("small");note.textContent=source;item.append(note)}
+      panel.append(item);
       }
     }
     return overview;
