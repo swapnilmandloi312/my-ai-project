@@ -68,6 +68,7 @@ const source=(await readFile(new URL("./cloud.mjs",import.meta.url),"utf8"))
   .replace(/import \{renderFounderWorkforce\} from "[^"]+";/,"const renderFounderWorkforce=()=>{};")
   .replace(/import \{renderFounderInsights\} from "[^"]+";/,"const renderFounderInsights=()=>{};")
   .replace(/"\.\/founder-ceo-staging\.mjs[^"]*"/,JSON.stringify(new URL("./founder-ceo-staging.mjs",import.meta.url).href))
+  .replace(/"\.\/commercial\.mjs[^"]*"/,JSON.stringify(new URL("./commercial.mjs",import.meta.url).href))
   .replace(/"\.\/cloud-core\.mjs[^"]*"/,JSON.stringify(new URL("./cloud-core.mjs",import.meta.url).href))
   .replace(/import config from "[^"]+";/,"const config="+JSON.stringify({...c,queueEnabled:true})+";")
   .replace(/import \{renderQueue,clearQueue\} from "[^"]+";/,

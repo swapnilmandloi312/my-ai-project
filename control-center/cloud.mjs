@@ -1,3 +1,4 @@
+import {commercialRows} from "./commercial.mjs";
 import {initFounderShell,founderSession,renderFounderSummary,markFounderRefreshFailed,renderFounderActivity,confirmFounderApproval} from "./founder-shell.mjs?v=founder-ceo-staging-1";
 import {renderFounderApprovalRows,updateFounderApprovalSelection,founderApprovalConfirmation,enhanceFounderSettings} from "./founder-approvals.mjs";
 import {renderFounderWorkforce} from "./founder-workforce.mjs";
@@ -106,7 +107,7 @@ async function renderBusiness(role){
       ["Outreach",outreach&&Number.isSafeInteger(outreach.verified_sent_threads)
         ? outreach.verified_sent_threads+" threads verified in Gmail Sent · "+outreach.snapshot_date+" · Delivery and conversion unverified"
         : "No verified outreach snapshot available"],
-      ["Revenue","No verified revenue source connected"]
+      ...commercialRows(overview.commercial)
     ];
     for(const [label,value] of metrics){
       const item=document.createElement("article"), title=document.createElement("strong"), detail=document.createElement("span");
