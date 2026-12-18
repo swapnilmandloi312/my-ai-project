@@ -107,12 +107,35 @@ async function renderBusiness(role){
       ["Outreach",outreach&&Number.isSafeInteger(outreach.verified_sent_threads)
         ? outreach.verified_sent_threads+" threads verified in Gmail Sent · "+outreach.snapshot_date+" · Delivery and conversion unverified"
         : "No verified outreach snapshot available"],
-      ...commercialRows(overview.commercial)
+
     ];
-    for(const [label,value] of metrics){
+    const facts=new Map(commercialRows(overview.commercial))
+    const panels=[
+      ['CEO Office',['Accepted delivery gross profit','Open incidents']],
+      ['Revenue Operations',['Qualified opportunities','Discovery calls held','Proposals sent','Win / loss reasons','Open pipeline','Qualified to paid','Active partnerships']],
+      ['Delivery Operations',['Signed projects','Accepted outcomes','Successful delivery rate','Time to first value','Delivery capacity','Customer retention','Founder time saved']],
+      ['Finance',['Signed value','Accepted value','Invoices issued','Cash collected','Receivables','Direct labor','Infrastructure','Software','Other direct costs','Delivery cost','Gross margin','Monthly recurring revenue','Acquisition cost per new customer','Revenue concentration']],
+      ['Marketing and Media',['Private assets ready','Content inquiries']],
+      ['Engineering',[]],['Agent Operations',[]],['Founder Actions',['Founder decisions']]
+    ];
+    const live=[[],[5],[],[3],[],[2],[0,1,4],[]];
+    for(const [index,[heading,keys]] of panels.entries()){
+      const panel=document.createElement("details"), summary=document.createElement("summary");
+      summary.textContent=heading;
+      panel.append(summary);
+      panel.open=index===0;
+      root.append(panel);
+      const rows=keys.map(label=>[label,facts.get(label)==='Actual unknown'?
+        'Unknown · no verified source or timestamp':facts.get(label)]);
+      for(const i of live[index]){
+        const [label,value]=metrics[i];
+        rows.push([label,value+' · Business overview · fetched '+new Date().toISOString()+' · See source for verification']);
+      }
+      for(const [label,value] of rows){
       const item=document.createElement("article"), title=document.createElement("strong"), detail=document.createElement("span");
       item.className="gate";title.textContent=label;detail.textContent=value;
-      item.append(title,detail);root.append(item);
+      item.append(title,detail);panel.append(item);
+      }
     }
     return overview;
   }catch(e){

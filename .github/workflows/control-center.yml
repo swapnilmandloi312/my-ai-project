@@ -22,7 +22,7 @@ jobs:
       - run: for file in control-center/*.mjs; do node --check "$file"; done
       - run: node --input-type=module --check < control-center/app.js
       - run: npm install --no-save --ignore-scripts playwright@1.51.1 axe-core@4.10.3
-      - run: npx playwright install chromium --with-deps
+      - run: npx playwright install chromium firefox --with-deps
       - run: node control-center/test-mobile-founder.mjs
       - run: node control-center/founder-browser-test.mjs founder-browser-artifacts
       - name: Check customer site separately with synthetic inputs

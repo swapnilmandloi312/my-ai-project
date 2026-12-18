@@ -14,4 +14,23 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: python3 -m unittest -v commercial_ops.test_estimate
+      - run: python3 -m unittest discover -v -s commercial_ops
+      - name: Test private intake in a disposable local database
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y python3-psycopg postgresql
+          sudo systemctl start postgresql
+          sudo -u postgres createdb sal_synthetic
+          testdir=$(mktemp -d)
+          cp -r commercial_ops "$testdir/"
+          chmod 755 "$testdir"
+          cd "$testdir"
+          sudo -u postgres /usr/bin/python3 -m commercial_ops.postgres_check
+      - name: Exercise manual-only synthetic workflows in isolation
+        run: |
+          python3 -m commercial_ops.workflows
+          node commercial_ops/check.cjs
+          for kind in Intake Quote; do
+            docker run --rm --network none --entrypoint /bin/sh -e N8N_DIAGNOSTICS_ENABLED=false -e N8N_VERSION_NOTIFICATIONS_ENABLED=false -e N8N_PERSONALIZATION_ENABLED=false -v "$PWD/SAL-$kind.json:/tmp/workflow.json:ro" docker.n8n.io/n8nio/n8n:1.123.101 -c 'n8n import:workflow --input=/tmp/workflow.json && n8n execute --id=Synthetic'"$kind"'01' >"/tmp/$kind.log" 2>&1 || { tail -40 "/tmp/$kind.log"; exit 1; }
+            grep -q 'scenario' "/tmp/$kind.log"
+          done
