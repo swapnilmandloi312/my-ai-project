@@ -1,11 +1,12 @@
 """Synthetic CI fixture only. Connect via local Unix socket to disposable test database."""
 import json
+import hmac
 import secrets
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import uuid4
 import psycopg
-from commercial_ops.intake import prepare,persist
+from commercial_ops.intake import prepare,persist,receive_signed
 
 def connect():
     return psycopg.connect('host=/var/run/postgresql dbname=sal_synthetic',autocommit=True)
@@ -36,6 +37,12 @@ def run():
         assert persist(db,record())=='review'
         assert db.execute('select count(*) from sal_ops.intake_case').fetchone()[0]==3
         assert db.execute('select count(*) from sal_ops.intake_log').fetchone()[0]==6
+        secret=secrets.token_bytes(32)
+        raw=json.dumps({**data,'request':str(uuid4()),'email':'new@example.invalid'}).encode()
+        signature=hmac.digest(secret,b'100.'+z.encode()+b'.'+raw,'sha256').hex()
+        for expected in ('review','replay'):
+            assert receive_signed(raw,signature,100,now=105,signing_key=secret,connection=db,context=ctx)==expected
+        print('Signed synthetic webhook and replay passed')
         print('Synthetic private intake passed race, replay, conflict, duplicate, exception, limits and tenant isolation')
 
 if __name__=='__main__':

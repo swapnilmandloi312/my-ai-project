@@ -10,7 +10,7 @@ const measures = {
   retention:'Customer retention', signed_value:'Signed value',accepted_value:'Accepted value',
   invoiced:'Invoices issued',receivable:'Receivables',labor:'Direct labor',infrastructure:'Infrastructure',
   software:'Software',other:'Other direct costs',concentration:'Revenue concentration',capacity:'Delivery capacity',
-  assets:'Private assets ready', pending_decisions:'Founder decisions',incidents:'Open incidents', founder_hours:'Founder time saved'
+  assets:'Private assets ready', pending_decisions:'Founder decisions',incidents:'Open incidents', founder_invested:'Founder time invested',founder_hours:'Founder time saved'
 }
 export function commercialRows(snapshot){
   return Object.entries(measures).map(([key,name])=>{

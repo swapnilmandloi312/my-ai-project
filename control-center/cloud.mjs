@@ -113,7 +113,7 @@ async function renderBusiness(role){
     const panels=[
       ['CEO Office',['Accepted delivery gross profit','Open incidents']],
       ['Revenue Operations',['Qualified opportunities','Discovery calls held','Proposals sent','Win / loss reasons','Open pipeline','Qualified to paid','Active partnerships']],
-      ['Delivery Operations',['Signed projects','Accepted outcomes','Successful delivery rate','Time to first value','Delivery capacity','Customer retention','Founder time saved']],
+      ['Delivery Operations',['Signed projects','Accepted outcomes','Successful delivery rate','Time to first value','Delivery capacity','Customer retention','Founder time invested','Founder time saved']],
       ['Finance',['Signed value','Accepted value','Invoices issued','Cash collected','Receivables','Direct labor','Infrastructure','Software','Other direct costs','Delivery cost','Gross margin','Monthly recurring revenue','Acquisition cost per new customer','Revenue concentration']],
       ['Marketing and Media',['Private assets ready','Content inquiries']],
       ['Engineering',[]],['Agent Operations',[]],['Founder Actions',['Founder decisions']]

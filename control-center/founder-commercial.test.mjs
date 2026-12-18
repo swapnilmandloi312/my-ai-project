@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {commercialRows} from './commercial.mjs'
 test('no data means unknown even with activity',()=>{
   const rows=commercialRows({verified_categories:40,cash:{actual:{value:0}}})
-  assert.equal(rows.length,33)
+  assert.equal(rows.length,34)
   assert.ok(rows.every(([,value])=>value==='Actual unknown'))
 })
 test('sourced zero and forecast remain distinct',()=>{

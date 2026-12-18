@@ -38,3 +38,9 @@ class Intake(unittest.TestCase):
         for k,v in args.items():
             for state in (None,not v):
                 self.assertNotEqual(followup(**{**args,k:state}),'draft_only')
+    def test_unsigned_and_stale(self):
+        from commercial_ops.intake import receive_signed
+        for now in (10,350):
+            with self.assertRaises(PermissionError):
+                receive_signed(json.dumps(self.body).encode(),'0'*64,10,now=now,
+                               signing_key=b'z'*32,connection=None,context=self.ctx)

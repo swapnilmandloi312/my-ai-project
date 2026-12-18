@@ -85,3 +85,38 @@ def project(events, *, workspace, sources, period, as_of):
         emit('conversion',round(100*sum('cash' in p for p in paths.values())/out['qualified']['actual']['value'],2),
              '%',[x for x in seen.values() if x['stage'] in ('qualified','cash')])
     return out
+
+def operating_metrics(summary, *, workspace, sources):
+    """Optional independently reconciled monthly statement. Never extrapolate from gaps."""
+    if not summary:
+        return {}
+    ref=summary['ref']
+    item=sources.get(ref,{})
+    if (not workspace or not ref or item.get('verified') is not True or item.get('synthetic') is not False
+        or item.get('workspace')!=workspace or item.get('record')!=summary
+        or summary.get('workspace')!=workspace or summary.get('synthetic') is not False
+        or summary.get('currency')!='USD' or not summary.get('period')):
+        raise ValueError('unverified monthly evidence')
+    when=datetime.fromisoformat(summary['as_of'])
+    if when.tzinfo is None or when>datetime.now(timezone.utc):
+        raise ValueError('invalid observation')
+    out={}
+    def add(key,value,unit):
+        out[key]={'actual':dict(source=ref,as_of=summary['as_of'],verified=True,
+                value=round(value,2),unit=unit,period=summary['period'])}
+    for field,key,divisor,unit in [('founder_minutes','founder_invested',60,'hours'),
+            ('available_minutes','capacity',60,'hours'),('active_monthly_cents','mrr',100,'USD')]:
+        if positive_int(summary.get(field)):
+            add(key,summary[field]/divisor,unit)
+    for key,num,den in [('retention','retained','opening_customers'),
+            ('concentration','largest_earned_cents','earned_cents'),
+            ('cac','acquisition_cents','new_payers')]:
+        a,b=summary.get(num),summary.get(den)
+        if positive_int(a) and positive_int(b) and b:
+            if key=='cac':
+                add(key,a/(100*b),'USD')
+            elif a<=b:
+                add(key,100*a/b,'%')
+            else:
+                raise ValueError('impossible ratio')
+    return out

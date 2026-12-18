@@ -55,3 +55,19 @@ def followup(*,replied,booked,consent,open_quote,suppressed,state_fresh):
     if not all(x is True for x in (consent,open_quote,state_fresh)):
         return 'hold'
     return 'draft_only'
+
+def receive_signed(body, signature, sent_at, *, now, signing_key, connection, context):
+    """Trusted gateway call only. No public endpoint. Gateway binds IP, workspace,
+    challenge age, consent reference and suppression result before invocation.
+    Sender retries transient DB failures using the original request UUID.
+    """
+    if (not isinstance(body,bytes) or len(body)>2048 or type(sent_at) is not int
+            or type(now) is not int or abs(now-sent_at)>300 or not isinstance(signing_key,bytes)
+            or len(signing_key)<32 or signing_key==context['key']
+            or not isinstance(signature,str) or not re.fullmatch('[0-9a-f]{64}',signature)):
+        raise PermissionError('invalid envelope')
+    signed=str(sent_at).encode()+b'.'+context['workspace'].encode()+b'.'+body
+    if not hmac.compare_digest(signature,hmac.new(signing_key,signed,hashlib.sha256).hexdigest()):
+        raise PermissionError('invalid envelope')
+    prepared=prepare(body,**context)
+    return persist(connection,prepared)
