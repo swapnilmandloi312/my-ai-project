@@ -1,3 +1,4 @@
+import {commercialRows} from "./commercial.mjs";
 import {initFounderShell,founderSession,renderFounderSummary,markFounderRefreshFailed,renderFounderActivity,confirmFounderApproval} from "./founder-shell.mjs?v=founder-ceo-staging-1";
 import {renderFounderApprovalRows,updateFounderApprovalSelection,founderApprovalConfirmation,enhanceFounderSettings} from "./founder-approvals.mjs";
 import {renderFounderWorkforce} from "./founder-workforce.mjs";
@@ -106,12 +107,37 @@ async function renderBusiness(role){
       ["Outreach",outreach&&Number.isSafeInteger(outreach.verified_sent_threads)
         ? outreach.verified_sent_threads+" threads verified in Gmail Sent · "+outreach.snapshot_date+" · Delivery and conversion unverified"
         : "No verified outreach snapshot available"],
-      ["Revenue","No verified revenue source connected"]
+
     ];
-    for(const [label,value] of metrics){
+    const facts=new Map(commercialRows(overview.commercial))
+    const panels=[
+      ['CEO Office',['Accepted delivery gross profit','Open incidents']],
+      ['Revenue Operations',['Qualified opportunities','Discovery calls held','Proposals sent','Win / loss reasons','Open pipeline','Qualified to paid','Active partnerships']],
+      ['Delivery Operations',['Signed projects','Accepted outcomes','Successful delivery rate','Time to first value','Delivery capacity','Customer retention','Founder time invested','Founder time saved']],
+      ['Finance',['Signed value','Accepted value','Invoices issued','Cash collected','Receivables','Direct labor','Infrastructure','Software','Other direct costs','Delivery cost','Gross margin','Monthly recurring revenue','Acquisition cost per new customer','Revenue concentration']],
+      ['Marketing and Media',['Private assets ready','Content inquiries']],
+      ['Engineering',[]],['Agent Operations',[]],['Founder Actions',['Founder decisions']]
+    ];
+    const live=[[],[5],[],[3],[],[2],[0,1,4],[]];
+    for(const [index,[heading,keys]] of panels.entries()){
+      const panel=document.createElement("details"), summary=document.createElement("summary");
+      summary.textContent=heading;
+      panel.append(summary);
+      panel.open=index===0 || live[index].length>0;
+      root.append(panel);
+      const rows=keys.map(label=>[label,facts.get(label)==='Actual unknown'?
+        'Unknown · no verified source or timestamp':facts.get(label)]);
+      for(const i of live[index]){
+        const [label,value]=metrics[i];
+        rows.push([label,value,'Business overview · fetched '+new Date().toISOString()+' · '+(i===5?'Delivery unverified':'Authenticated snapshot')]);
+      }
+      for(const [label,value,source] of rows){
       const item=document.createElement("article"), title=document.createElement("strong"), detail=document.createElement("span");
       item.className="gate";title.textContent=label;detail.textContent=value;
-      item.append(title,detail);root.append(item);
+      item.append(title,detail);
+      if(source){const note=document.createElement("small");note.textContent=source;item.append(note)}
+      panel.append(item);
+      }
     }
     return overview;
   }catch(e){
